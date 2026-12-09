@@ -1,0 +1,194 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "更新日志：多条用 ； 或 | 分隔；也可用 \\n 换行写 Markdown。留空则使用 CHANGELOG.md 中的对应章节，仍没有则自动生成"
+        type: string
+        required: false
+      release:
+        description: "发布 GitHub Release；关闭时只打包并上传到本次运行的产物"
+        type: boolean
+        default: true
+      prerelease:
+        description: "标记为预发布（应用内更新不会提示预发布版本）"
+        type: boolean
+        default: false
+      draft:
+        description: "保存为草稿，确认后手动公开"
+        type: boolean
+        default: false
+      run_checks:
+        description: "打包前运行单元测试、lint 与各项检查"
+        type: boolean
+        default: true
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NOTES: ${{ inputs.notes }}
+      PUBLISH: ${{ github.event_name == 'push' || inputs.release }}
+      CHECKS: ${{ github.event_name == 'push' || inputs.run_checks }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Read version
+        run: |
+          version=$(sed -n 's/^[[:space:]]*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          code=$(sed -n 's/^[[:space:]]*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+          if [ -z "$version" ] || [ -z "$code" ]; then
+            echo "::error::无法从 app/build.gradle.kts 读取 versionName 或 versionCode"
+            exit 1
+          fi
+          tag="v$version"
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::标签 $GITHUB_REF_NAME 与 versionName $version 不一致"
+            exit 1
+          fi
+          if [ "$PUBLISH" = true ] && gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Release $tag 已存在，请先修改 versionName 与 versionCode"
+            exit 1
+          fi
+          echo "版本 $version（versionCode $code），标签 $tag"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Check signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KEYSTORE_BASE64" ] || missing="$missing SIGNING_KEYSTORE_BASE64"
+          [ -n "$STORE_PASSWORD" ] || missing="$missing SIGNING_STORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing SIGNING_KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || missing="$missing SIGNING_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::缺少仓库密钥：$missing"
+            exit 1
+          fi
+
+      - name: Unit tests and lint
+        if: env.CHECKS == 'true'
+        run: bash ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
+
+      - name: Token and public API checks
+        if: env.CHECKS == 'true'
+        run: |
+          node tools/check/tokens.cjs check
+          bash ./gradlew :kit:bundleLibCompileToJarRelease
+          node tools/api/api.cjs check
+
+      - name: Build release APK
+        run: |
+          bash ./gradlew :app:assembleRelease
+          if [ "$CHECKS" = true ]; then
+            node tools/size/check.cjs app/build/outputs/apk/release/app-release-unsigned.apk
+          fi
+          mkdir -p dist/unsigned
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/unsigned/JMComicCu-$VERSION.apk"
+
+      - name: Sign APKs
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          keystore="$RUNNER_TEMP/release.keystore"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+          for apk in dist/unsigned/*.apk; do
+            out="dist/$(basename "$apk")"
+            "$build_tools/zipalign" -P 16 -f 4 "$apk" "$out.aligned"
+            "$build_tools/apksigner" sign \
+              --ks "$keystore" \
+              --ks-pass env:STORE_PASSWORD \
+              --ks-key-alias "$KEY_ALIAS" \
+              --key-pass env:KEY_PASSWORD \
+              --out "$out" "$out.aligned"
+            rm "$out.aligned"
+            "$build_tools/apksigner" verify --print-certs "$out" | grep -m1 "SHA-256"
+          done
+          rm -f "$keystore"
+          rm -rf dist/unsigned
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JMComicCu-${{ env.VERSION }}
+          path: dist/
+
+      - name: Prepare release notes
+        if: env.PUBLISH == 'true'
+        run: |
+          notes=$(printf '%s' "$NOTES" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          : > release-notes.md
+          if [ -z "$notes" ]; then
+            if [ -f CHANGELOG.md ]; then
+              tr -d '\r' < CHANGELOG.md | awk -v head="## $TAG" '
+                $0 == head { found = 1; next }
+                found && /^## / { exit }
+                found { print }
+              ' | sed -e '/./,$!d' > release-notes.md
+            fi
+          elif printf '%s' "$notes" | grep -qF '\n'; then
+            printf '%s\n' "$notes" | sed 's/\\n/\n/g' > release-notes.md
+          else
+            {
+              echo '### 更新内容'
+              echo
+              printf '%s\n' "$notes" | sed 's/；/\n/g;s/[;|]/\n/g' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | sed '/^$/d;s/^/- /'
+            } > release-notes.md
+          fi
+          if [ -s release-notes.md ]; then
+            {
+              echo
+              echo '### 文件校验'
+              echo
+              echo '```'
+              cat dist/SHA256SUMS.txt
+              echo '```'
+            } >> release-notes.md
+          fi
+
+      - name: Publish release
+        if: env.PUBLISH == 'true'
+        env:
+          PRERELEASE: ${{ inputs.prerelease }}
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          flags=()
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          [ "$DRAFT" = true ] && flags+=(--draft)
+          if [ -s release-notes.md ]; then
+            flags+=(--notes-file release-notes.md)
+          else
+            flags+=(--generate-notes)
+          fi
+          gh release create "$TAG" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "JMComicCu $VERSION" \
+            "${flags[@]}"
