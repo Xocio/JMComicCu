@@ -14,8 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.VerticalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -30,10 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,10 +49,13 @@ import com.jmcomiccu.comic.coverRequest
 import com.jmcomiccu.data.feed.FeedChannel
 import com.jmcomiccu.data.feed.FeedItem
 import com.jmcomiccu.data.feed.FeedRepository
+import com.jmcomiccu.data.feed.TasteModel
 import com.jmcomiccu.data.feed.TasteRepository
+import com.jmcomiccu.data.ReadingHistoryRepository
 import com.jmcomiccu.feature.comic.FeedSkeleton
 import com.jmcomiccu.feature.comic.LocalCoverHero
-import com.jmcomiccu.feature.comic.heroBounds
+import com.jmcomiccu.feature.comic.HeroAnchor
+import com.jmcomiccu.feature.comic.heroAnchor
 import com.jmcomiccu.feature.comic.heroSource
 import com.jmcomiccu.feature.comic.StateMessage
 import com.jmcomiccu.feature.comic.errorText
@@ -66,6 +68,7 @@ import com.zeroui.kit.components.Text
 import com.zeroui.kit.components.TopBarScroll
 import com.zeroui.kit.motion.LocalReducedMotion
 import com.zeroui.kit.theme.ZeroTheme
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -85,14 +88,23 @@ data class FeedUiState(
     val error: String? = null,
 )
 
-/** Feeds the home pager and reports shows, clicks and dislikes to the taste profile. */
-class FeedViewModel(private val feed: FeedRepository, private val taste: TasteRepository) : ViewModel() {
+/** Feeds the home pager, reports shows, skips, clicks and dislikes, and re-ranks unseen screens after a click. */
+class FeedViewModel(
+    private val feed: FeedRepository,
+    private val taste: TasteRepository,
+    history: ReadingHistoryRepository? = null,
+) : ViewModel() {
     private val mutable = MutableStateFlow(FeedUiState())
     private val shownPages = mutableSetOf<Int>()
+    private val skippedPages = mutableSetOf<Int>()
+    private val clickedIds = mutableSetOf<String>()
+    private var visibleIndex = 0
+    private var adaptJob: Job? = null
 
     val state: StateFlow<FeedUiState> = mutable.asStateFlow()
 
     init {
+        history?.let { taste.bootstrap(it.records.value) }
         refresh()
     }
 
@@ -100,11 +112,14 @@ class FeedViewModel(private val feed: FeedRepository, private val taste: TasteRe
     fun refresh() {
         val current = mutable.value
         if (current.refreshing) return
+        adaptJob?.cancel()
         mutable.value = if (current.pages.isEmpty()) FeedUiState(loading = true) else current.copy(refreshing = true)
         viewModelScope.launch {
             feed.restart()
             val outcome = feed.next(PageSize * InitialPages)
             shownPages.clear()
+            skippedPages.clear()
+            visibleIndex = 0
             mutable.value = when (outcome) {
                 is Outcome.Ok -> FeedUiState(pages = outcome.value.chunked(PageSize).filter { it.size == PageSize }, loading = false)
                 is Outcome.Err -> mutable.value.copy(loading = false, refreshing = false, error = outcome.message)
@@ -126,19 +141,59 @@ class FeedViewModel(private val feed: FeedRepository, private val taste: TasteRe
         }
     }
 
-    /** Counts the cards of screen [index] as shown once. */
-    fun shown(index: Int) {
-        val page = mutable.value.pages.getOrNull(index) ?: return
-        if (!shownPages.add(index)) return
-        page.groupBy { it.channel.key }.forEach { (key, items) -> taste.showed(items.map { it.card.id }, key) }
+    /** Notes that screen [index] is the one on top. */
+    fun visible(index: Int) {
+        visibleIndex = index
     }
 
-    /** Counts a click on [item]. */
-    fun opened(item: FeedItem) = taste.clicked(item.channel.key)
+    /** Counts the cards of screen [index] as shown once and earlier unopened screens as skipped. */
+    fun shown(index: Int) {
+        val pages = mutable.value.pages
+        val page = pages.getOrNull(index) ?: return
+        shownPages.filter { it < index && it !in skippedPages }.forEach { passed ->
+            skippedPages += passed
+            pages.getOrNull(passed)?.map { it.card }?.filter { it.id !in clickedIds }?.let(taste::skipped)
+        }
+        if (!shownPages.add(index)) return
+        page.groupBy { it.channel.statKey }.forEach { (key, items) -> taste.showed(items.map { it.card }, key) }
+    }
+
+    /** Counts a click on [item] and re-ranks the screens after the current one while its page is open. */
+    fun opened(item: FeedItem) {
+        clickedIds += item.card.id
+        taste.clicked(item.channel.statKey)
+        adapt(visibleIndex + 1, AdaptDelayMillis)
+    }
+
+    /** A tag of [item] the user can hide: its channel tag or the first known tag. */
+    fun tagOf(item: FeedItem): String? = when (val channel = item.channel) {
+        is FeedChannel.Tag -> channel.tag
+        is FeedChannel.Hot -> channel.tag
+        else -> taste.state.value.features[item.card.id]?.tags?.firstOrNull()
+    }
 
     /** Hides [item], lowers its channel and puts a new card in its place. */
     fun dislike(item: FeedItem) {
-        taste.disliked(item.card.id, item.channel.key)
+        taste.disliked(item.card.id, item.channel.statKey, item.card)
+        replace(item)
+    }
+
+    /** Blocks the author of [item] and drops that author from the coming screens. */
+    fun muteAuthor(item: FeedItem) {
+        if (item.card.author.isBlank()) return
+        taste.mute(TasteModel.AuthorPrefix + item.card.author.trim())
+        dislike(item)
+        adapt(visibleIndex + 1, 0L)
+    }
+
+    /** Blocks [tag] and drops it from the coming screens. */
+    fun muteTag(item: FeedItem, tag: String) {
+        taste.mute(TasteModel.TagPrefix + tag)
+        dislike(item)
+        adapt(visibleIndex + 1, 0L)
+    }
+
+    private fun replace(item: FeedItem) {
         viewModelScope.launch {
             val replacement = (feed.next(1) as? Outcome.Ok)?.value?.firstOrNull()
             mutable.update { state ->
@@ -151,10 +206,37 @@ class FeedViewModel(private val feed: FeedRepository, private val taste: TasteRe
         }
     }
 
+    /** Rebuilds up to [AdaptPages] screens from [from] on with the current profile after [delayMillis]. */
+    private fun adapt(from: Int, delayMillis: Long) {
+        adaptJob?.cancel()
+        adaptJob = viewModelScope.launch {
+            delay(delayMillis)
+            val current = mutable.value
+            if (current.loading || current.refreshing) return@launch
+            val stale = current.pages.drop(from).take(AdaptPages)
+            if (stale.isEmpty()) return@launch
+            feed.requeue(stale.flatten())
+            val fresh = (feed.next(stale.size * PageSize) as? Outcome.Ok)?.value.orEmpty()
+                .chunked(PageSize).filter { it.size == PageSize }
+            if (fresh.isEmpty()) return@launch
+            shownPages.removeAll { it >= from }
+            skippedPages.removeAll { it >= from }
+            mutable.update { state ->
+                if (state.pages.size < from) {
+                    state
+                } else {
+                    state.copy(pages = state.pages.take(from) + fresh + state.pages.drop(from + stale.size))
+                }
+            }
+        }
+    }
+
     private companion object {
         const val PageSize = 4
         const val InitialPages = 3
         const val MorePages = 3
+        const val AdaptPages = 4
+        const val AdaptDelayMillis = 2_500L
     }
 }
 
@@ -178,15 +260,18 @@ fun HomeFeed(
                 StateMessage(errorText(state.error), onRetry = viewModel::refresh)
             }
             else -> {
-                val pagerState = rememberPagerState { state.pages.size + 1 }
+                val listState = rememberLazyListState()
+                val pageHeight = (maxHeight - contentPadding.calculateTopPadding() - contentPadding.calculateBottomPadding())
+                    .coerceAtLeast(MinPageHeight)
                 LaunchedEffect(scrollToTopRequests) {
                     if (scrollToTopRequests > 0) {
                         topBarScroll.expand()
-                        pagerState.animateScrollToPage(0)
+                        listState.animateScrollToItem(0)
                     }
                 }
-                LaunchedEffect(pagerState) {
-                    snapshotFlow { pagerState.settledPage }.collectLatest { page ->
+                LaunchedEffect(listState) {
+                    snapshotFlow { listState.firstVisibleItemIndex }.collectLatest { page ->
+                        viewModel.visible(page)
                         if (page >= state.pages.size - 2) viewModel.loadMore()
                         delay(ShownDelayMillis)
                         viewModel.shown(page)
@@ -205,16 +290,29 @@ fun HomeFeed(
                         stringResource(R.string.feed_refreshed),
                     ),
                 ) {
-                    VerticalPager(
-                        state = pagerState,
+                    LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize().nestedScroll(topBarScroll.nestedScrollConnection),
                         contentPadding = contentPadding,
-                        beyondViewportPageCount = 1,
-                        key = { index -> state.pages.getOrNull(index)?.joinToString { it.card.id } ?: "more" },
-                    ) { index ->
-                        val page = state.pages.getOrNull(index)
-                        if (page == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    ) {
+                        items(
+                            count = state.pages.size,
+                            key = { index -> state.pages[index].joinToString { it.card.id } },
+                        ) { index ->
+                            Box(Modifier.fillMaxWidth().height(pageHeight)) {
+                                FeedScreen(
+                                    items = state.pages[index],
+                                    columns = columns,
+                                    onOpen = { item ->
+                                        viewModel.opened(item)
+                                        onNavigate(AppRoute.AlbumDetail(item.card.id))
+                                    },
+                                    onMenu = { menuFor = it },
+                                )
+                            }
+                        }
+                        item(key = "more") {
+                            Box(Modifier.fillMaxWidth().height(MoreFooterHeight), contentAlignment = Alignment.Center) {
                                 if (state.loadingMore) LoadingIndicator() else Text(
                                     text = stringResource(R.string.feed_pull_more),
                                     style = ZeroTheme.typography.caption,
@@ -222,16 +320,6 @@ fun HomeFeed(
                                 )
                             }
                             LaunchedEffect(Unit) { viewModel.loadMore() }
-                        } else {
-                            FeedScreen(
-                                items = page,
-                                columns = columns,
-                                onOpen = { item ->
-                                    viewModel.opened(item)
-                                    onNavigate(AppRoute.AlbumDetail(item.card.id))
-                                },
-                                onMenu = { menuFor = it },
-                            )
                         }
                     }
                 }
@@ -251,6 +339,31 @@ fun HomeFeed(
                         }
                     },
                 )
+                if (item.card.author.isNotBlank()) {
+                    ListRow(
+                        title = stringResource(R.string.feed_mute_author, item.card.author),
+                        summary = stringResource(R.string.feed_mute_author_summary),
+                        onClick = {
+                            close {
+                                menuFor = null
+                                viewModel.muteAuthor(item)
+                            }
+                        },
+                    )
+                }
+                val tag = remember(item) { viewModel.tagOf(item) }
+                if (tag != null) {
+                    ListRow(
+                        title = stringResource(R.string.feed_mute_tag, tag),
+                        summary = stringResource(R.string.feed_mute_tag_summary),
+                        onClick = {
+                            close {
+                                menuFor = null
+                                viewModel.muteTag(item, tag)
+                            }
+                        },
+                    )
+                }
                 ListRow(
                     title = stringResource(R.string.feed_open),
                     summary = feedReason(item.channel),
@@ -291,15 +404,15 @@ private fun FeedCard(item: FeedItem, modifier: Modifier, onClick: () -> Unit, on
     val request = remember(item.card.coverUrl) { coverRequest(context, item.card.coverUrl) }
     val hero = LocalCoverHero.current
     val reduced = LocalReducedMotion.current
-    val bounds = remember { arrayOfNulls<Rect>(1) }
+    val anchor = remember { HeroAnchor() }
     Box(
         modifier = modifier
-            .onGloballyPositioned { bounds[0] = it.heroBounds() }
+            .heroAnchor(anchor)
             .clip(CardShape)
             .background(ZeroTheme.colors.card)
             .combinedClickable(
                 onClick = {
-                    val source = bounds[0]
+                    val source = anchor.bounds()
                     if (!reduced && source != null) {
                         hero.launch(item.card.id, item.card.coverUrl, item.card.title, source, CardRadius)
                     }
@@ -312,7 +425,7 @@ private fun FeedCard(item: FeedItem, modifier: Modifier, onClick: () -> Unit, on
             model = request,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().heroSource(item.card.id),
+            modifier = Modifier.fillMaxSize().heroSource(hero, item.card.id),
         )
         Column(
             modifier = Modifier
@@ -354,11 +467,14 @@ fun feedReason(channel: FeedChannel): String = when (channel) {
     FeedChannel.Latest -> stringResource(R.string.feed_reason_latest)
     FeedChannel.Weekly -> stringResource(R.string.feed_reason_weekly)
     FeedChannel.Random -> stringResource(R.string.feed_reason_random)
+    is FeedChannel.Related -> stringResource(R.string.feed_reason_related, channel.title)
 }
 
 /** Cards per row: four in one row on wide, low screens, two rows of two on the rest. */
 internal fun feedColumns(width: Dp, height: Dp): Int = if (width >= WideFeedMinWidth && width > height) 4 else 2
 
+private val MinPageHeight = 240.dp
+private val MoreFooterHeight = 96.dp
 private val WideFeedMinWidth = 560.dp
 private val CardRadius = 18.dp
 private val CardShape = RoundedCornerShape(CardRadius)

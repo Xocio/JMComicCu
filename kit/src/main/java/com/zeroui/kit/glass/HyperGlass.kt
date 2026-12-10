@@ -97,6 +97,7 @@ internal fun hyperGlassShape(top: Dp, bottom: Dp): GlassShape = GlassShape(top, 
  *
  * @param backdrop Recording of the page under the bar; it must not contain the bar itself.
  * @param badge Badge of the item at an index; null shows none.
+ * @param floatingInsets Applies the floating bottom margin above the system navigation bar.
  */
 @Composable
 fun HyperNavigationBar(
@@ -107,6 +108,7 @@ fun HyperNavigationBar(
     modifier: Modifier = Modifier,
     showLabels: Boolean = true,
     badge: (Int) -> (@Composable () -> Unit)? = { null },
+    floatingInsets: Boolean = true,
 ) {
     GlassNavigationBar(
         items = glassItems(items, showLabels, badge),
@@ -114,6 +116,7 @@ fun HyperNavigationBar(
         onSelect = onSelect,
         backdrop = backdrop?.layer,
         modifier = modifier,
+        defaultWindowInsetsPadding = floatingInsets,
     )
 }
 

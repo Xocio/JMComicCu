@@ -72,7 +72,15 @@ class AppController(
     fun setLastUpdateCheck(value: Long) = update { it.copy(lastUpdateCheck = value) }
     fun setNavLayout(order: String, hidden: String) = update { it.copy(navOrder = order, navHidden = hidden) }
     fun setHomeLayout(order: String, hidden: String) = update { it.copy(homeOrder = order, homeHidden = hidden) }
-    fun acceptAgreement() = update { it.copy(agreementVersion = CurrentAgreementVersion) }
+    fun acceptAgreement() = update { it.copy(agreementVersion = CurrentAgreementVersion, setupPending = it.agreementVersion == 0) }
+
+    /** Applies the Miuix style, glass and top bar blur of [tier]. */
+    fun applyPerformanceTier(tier: PerformanceTier) = update {
+        it.copy(uiStyle = UiStyle.Miuix, glassMode = tier.glass, extras = it.extras.copy(topBarBlur = tier.topBarBlur))
+    }
+
+    /** Ends the first-launch appearance setup. */
+    fun finishSetup() = update { it.copy(setupPending = false) }
     fun setContentLanguage(value: ContentLanguage) = update { it.copy(contentLanguage = value) }
     fun setAutoCheckIn(value: Boolean) = update { it.copy(autoCheckIn = value) }
     fun addSearchHistory(query: String) = update {

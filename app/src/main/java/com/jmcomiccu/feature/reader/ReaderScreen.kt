@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.layout.PaddingValues
 import com.zeroui.kit.components.ListSection
 import com.jmcomiccu.data.ReaderBackground
@@ -84,7 +85,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
@@ -95,6 +99,7 @@ import com.jmcomiccu.comic.readerPageRequest
 import com.jmcomiccu.core.appViewModel
 import com.jmcomiccu.core.vector
 import com.jmcomiccu.data.ReaderMode
+import com.jmcomiccu.data.ImageQuality
 import com.jmcomiccu.data.ReaderPrefs
 import com.jmcomiccu.feature.comic.StateMessage
 import com.jmcomiccu.feature.comic.chapterLabel
@@ -143,11 +148,12 @@ private val PageGap = 8.dp
 private val PanelMaxWidth = 640.dp
 private val WideStripWidth = 760.dp
 private const val BackgroundFadeMillis = 450
+private const val AutoActivityMillis = 30_000L
 
 /** Reader for one chapter in a vertical strip or one screen per page; a tap shows or hides the floating panels. */
 @Composable
 fun ReaderScreen(albumId: String, chapterId: String, onBack: () -> Unit) {
-    val viewModel = appViewModel(key = "reader:$albumId:$chapterId") { ReaderViewModel(comics, history, downloads, albumId, chapterId, taste) }
+    val viewModel = appViewModel(key = "reader:$albumId:$chapterId") { ReaderViewModel(comics, history, downloads, albumId, chapterId, taste, readingTime) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val controller = LocalAppController.current
     val prefs = controller.observe { it.reader }
@@ -195,6 +201,19 @@ fun ReaderScreen(albumId: String, chapterId: String, onBack: () -> Unit) {
     val battery by rememberBatteryLevel()
     val clock by rememberClockText()
 
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResume()
+        onPauseOrDispose { viewModel.onPause() }
+    }
+    if (auto) {
+        LaunchedEffect(Unit) {
+            while (isActive) {
+                viewModel.onActivity()
+                delay(AutoActivityMillis)
+            }
+        }
+    }
+
     ImmersiveMode(hideBars = !chrome, keepScreenOn = prefs.keepScreenOn)
     WindowBrightness(prefs)
     LaunchedEffect(state.chapterId, pageCount, paged, spreads) {
@@ -228,8 +247,23 @@ fun ReaderScreen(albumId: String, chapterId: String, onBack: () -> Unit) {
         }
     }
 
-    CompositionLocalProvider(LocalReaderInk provides inkOn(targetBackground)) {
-        Box(modifier = Modifier.fillMaxSize().background(background)) {
+    CompositionLocalProvider(
+        LocalReaderInk provides inkOn(targetBackground),
+        LocalImageQuality provides prefs.imageQuality,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(background)
+                .pointerInput(viewModel) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(PointerEventPass.Initial)
+                            viewModel.onActivity()
+                        }
+                    }
+                },
+        ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize().panelSource(panel).background(background).clipToBounds()) {
                 val widthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
                 val zoomed by remember(zoom) { derivedStateOf { zoom.zoomed } }
@@ -437,11 +471,12 @@ private fun AutoTurnEffect(pager: PagerState, seconds: Int, onEnd: () -> Unit) {
 @Composable
 private fun PreloadEffect(pages: List<ReaderPage>, current: Int, count: Int, widthPx: Int) {
     val context = LocalContext.current
-    LaunchedEffect(pages, current, count, widthPx) {
+    val quality = LocalImageQuality.current
+    LaunchedEffect(pages, current, count, widthPx, quality) {
         if (widthPx <= 0) return@LaunchedEffect
         val loader = SingletonImageLoader.get(context)
         for (index in preloadRange(current, pages.size, count)) {
-            loader.enqueue(readerPageRequest(context, pages[index], widthPx, retryKey = 0))
+            loader.enqueue(readerPageRequest(context, pages[index], widthPx, retryKey = 0, quality = quality))
         }
     }
 }
@@ -474,8 +509,9 @@ private fun PagedImage(
     val context = LocalContext.current
     var retryKey by remember(page.url) { mutableIntStateOf(0) }
     val width = decodeWidth(slotPx, zoomed)
-    val request = remember(page, width, retryKey) {
-        readerPageRequest(context, page, width, retryKey, placeholderWidthPx = if (width != slotPx) slotPx else null)
+    val quality = LocalImageQuality.current
+    val request = remember(page, width, retryKey, quality) {
+        readerPageRequest(context, page, width, retryKey, placeholderWidthPx = if (width != slotPx) slotPx else null, quality = quality)
     }
     val painter = rememberAsyncImagePainter(request)
     val painterState by painter.state.collectAsState()
@@ -791,6 +827,17 @@ private fun ReaderSettings(prefs: ReaderPrefs, onChange: (ReaderPrefs) -> Unit) 
                 selectedIndex = PreloadChoices.indexOf(prefs.preloadPages).coerceAtLeast(0),
                 onSelectedIndexChange = { onChange(prefs.copy(preloadPages = PreloadChoices[it])) },
             )
+            DropdownPreference(
+                title = stringResource(R.string.reader_image_quality),
+                summary = stringResource(R.string.reader_image_quality_summary),
+                items = listOf(
+                    stringResource(R.string.reader_image_quality_high),
+                    stringResource(R.string.reader_image_quality_medium),
+                    stringResource(R.string.reader_image_quality_low),
+                ),
+                selectedIndex = prefs.imageQuality.ordinal,
+                onSelectedIndexChange = { onChange(prefs.copy(imageQuality = ImageQuality.entries[it])) },
+            )
             if (prefs.paged) {
                 SettingSlider(
                     label = stringResource(R.string.reader_auto_interval, seconds.roundToInt()),
@@ -898,6 +945,9 @@ private fun SettingSlider(
     }
 }
 
+/** Decode quality of the reader pages. */
+private val LocalImageQuality = staticCompositionLocalOf { ImageQuality.High }
+
 /** Page counts offered for preloading. */
 private val PreloadChoices = listOf(0, 2, 3, 5, 8)
 
@@ -908,8 +958,9 @@ private fun ReaderPageItem(page: ReaderPage, widthPx: Int, zoomed: Boolean, onEd
     var retryKey by remember(page.url) { mutableIntStateOf(0) }
     var knownRatio by remember(page.url) { mutableStateOf<Float?>(null) }
     val width = decodeWidth(widthPx, zoomed)
-    val request = remember(page, width, retryKey) {
-        readerPageRequest(context, page, width, retryKey, placeholderWidthPx = if (width != widthPx) widthPx else null)
+    val quality = LocalImageQuality.current
+    val request = remember(page, width, retryKey, quality) {
+        readerPageRequest(context, page, width, retryKey, placeholderWidthPx = if (width != widthPx) widthPx else null, quality = quality)
     }
     val painter = rememberAsyncImagePainter(request)
     val painterState by painter.state.collectAsState()

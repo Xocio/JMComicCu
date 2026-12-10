@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -57,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jmcomiccu.R
 import com.jmcomiccu.core.vector
+import com.jmcomiccu.feature.main.MainTab
+import com.jmcomiccu.feature.main.ScrollToTopEffect
 import com.jmcomiccu.data.shelf.Bookshelf
 import com.jmcomiccu.data.shelf.ShelfAlbum
 import com.jmcomiccu.data.shelf.ShelfCheck
@@ -108,6 +111,9 @@ fun BookshelfScreen(onNavigate: (AppRoute) -> Unit, onBack: (() -> Unit)? = null
     var moving by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     var showSort by remember { mutableStateOf(false) }
+    val gridState = rememberLazyGridState()
+    var topRequests by remember { mutableIntStateOf(0) }
+    ScrollToTopEffect(MainTab.Shelf) { topRequests++ }
     val selecting = selected.isNotEmpty()
     BackHandler(enabled = selecting) { selected = emptySet() }
     val toggle: (String) -> Unit = { id -> selected = if (id in selected) selected - id else selected + id }
@@ -128,6 +134,8 @@ fun BookshelfScreen(onNavigate: (AppRoute) -> Unit, onBack: (() -> Unit)? = null
         title = if (selecting) stringResource(R.string.downloads_selected, selected.size) else stringResource(R.string.shelf_title),
         onBack = if (selecting) ({ selected = emptySet() }) else onBack,
         bottomInset = bottomPadding,
+        topRequests = topRequests,
+        onScrollToTop = { gridState.animateScrollToItem(0) },
         actions = {
             if (selecting) {
                 ShelfAction(MiuixIcons.Symbol.SelectAll.vector(), R.string.downloads_select_all) {
@@ -186,6 +194,7 @@ fun BookshelfScreen(onNavigate: (AppRoute) -> Unit, onBack: (() -> Unit)? = null
             }
             LazyVerticalGrid(
                 columns = ComicGridCells,
+                state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = GridEdge,

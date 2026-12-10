@@ -8,11 +8,15 @@ import com.jmcomiccu.comic.ComicSource
 import com.jmcomiccu.comic.Outcome
 import com.jmcomiccu.comic.ReaderPage
 import com.jmcomiccu.data.feed.TasteRepository
-import com.jmcomiccu.data.feed.TasteSignal
+import com.jmcomiccu.data.feed.readingEngagement
 import com.jmcomiccu.data.ReadingHistoryRepository
 import com.jmcomiccu.data.ReadingRecord
 import com.jmcomiccu.data.download.DownloadStatus
 import com.jmcomiccu.data.download.OfflineLibrary
+import com.jmcomiccu.data.stats.AlbumRef
+import com.jmcomiccu.data.stats.ReadingClock
+import com.jmcomiccu.data.stats.ReadingTimeRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +68,8 @@ class ReaderViewModel(
     private val albumId: String,
     chapterId: String,
     private val taste: TasteRepository? = null,
+    private val readingTime: ReadingTimeRepository? = null,
+    private val readingClock: ReadingClock = ReadingClock(),
 ) : ViewModel() {
     private val state = MutableStateFlow(ReaderUiState(chapterId = chapterId))
     private val position = MutableStateFlow<PagePosition?>(
@@ -73,6 +79,12 @@ class ReaderViewModel(
     )
     private var album: AlbumInfo? = null
     private var pagesJob: Job? = null
+    private var pendingMillis = 0L
+    private var pendingPages = 0
+    private var sessionCounted = false
+    private var readMillis = 0L
+    private var furthest = 0.0
+    private var reportedEngagement = 0.0
 
     val uiState: StateFlow<ReaderUiState> = state.asStateFlow()
 
@@ -86,6 +98,14 @@ class ReaderViewModel(
         viewModelScope.launch {
             position.filterNotNull().debounce(SaveDelayMillis).collect(::save)
         }
+        if (readingTime != null || taste != null) {
+            viewModelScope.launch {
+                while (true) {
+                    delay(TimeFlushMillis)
+                    flushTime()
+                }
+            }
+        }
         loadPages(chapterId)
     }
 
@@ -94,8 +114,26 @@ class ReaderViewModel(
 
     /** Records the page in the middle of the screen. */
     fun onPageVisible(chapterId: String, page: Int) {
-        if (chapterId == state.value.chapterId) position.value = PagePosition(chapterId, page)
+        if (chapterId != state.value.chapterId) return
+        val previous = position.value
+        if (previous != null && (previous.chapterId != chapterId || previous.page != page)) {
+            pendingPages++
+            readingClock.activity()
+        }
+        position.value = PagePosition(chapterId, page)
     }
+
+    /** Starts counting reading time while the reader is on screen. */
+    fun onResume() = readingClock.resume()
+
+    /** Stops counting reading time and stores what was counted. */
+    fun onPause() {
+        readingClock.pause()
+        flushTime()
+    }
+
+    /** Keeps the reading time running after a touch or an automatic scroll step. */
+    fun onActivity() = readingClock.activity()
 
     /** Switches to another chapter of the album. */
     fun openChapter(chapterId: String) {
@@ -113,6 +151,39 @@ class ReaderViewModel(
 
     override fun onCleared() {
         position.value?.let(::save)
+        readingClock.pause()
+        flushTime()
+    }
+
+    private fun flushTime() {
+        val drained = readingClock.drain()
+        pendingMillis += drained
+        readMillis += drained
+        reportEngagement()
+        val repository = readingTime ?: return
+        val album = album ?: return
+        if (pendingMillis < MinFlushMillis && pendingPages == 0) return
+        repository.add(
+            album = AlbumRef(albumId, album.title, album.coverUrl, album.author),
+            millis = pendingMillis,
+            pages = pendingPages,
+            newSession = !sessionCounted,
+        )
+        sessionCounted = true
+        pendingMillis = 0L
+        pendingPages = 0
+    }
+
+    /** Sends the growth of [readingEngagement] since the last report to the taste profile. */
+    private fun reportEngagement() {
+        val taste = taste ?: return
+        val current = state.value
+        val page = position.value?.takeIf { it.chapterId == current.chapterId }?.page ?: 0
+        if (current.pages.isNotEmpty()) furthest = maxOf(furthest, (page + 1).toDouble() / current.pages.size)
+        val target = readingEngagement(readMillis, furthest)
+        if (target - reportedEngagement < MinEngagementStep) return
+        taste.engaged(albumId, target - reportedEngagement)
+        reportedEngagement = target
     }
 
     private fun save(at: PagePosition) {
@@ -142,7 +213,6 @@ class ReaderViewModel(
                 if (current.chapterId != chapterId) return@update current
                 when (outcome) {
                     is Outcome.Ok -> {
-                        taste?.record(albumId, TasteSignal.Read)
                         current.copy(pages = outcome.value.pages, loading = false, error = null)
                     }
                     is Outcome.Err -> current.copy(loading = false, error = outcome.message)
@@ -170,5 +240,8 @@ class ReaderViewModel(
 
     private companion object {
         const val SaveDelayMillis = 600L
+        const val TimeFlushMillis = 15_000L
+        const val MinFlushMillis = 1_000L
+        const val MinEngagementStep = 0.1
     }
 }

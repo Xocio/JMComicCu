@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jmcomiccu.R
 import com.jmcomiccu.core.appViewModel
+import com.jmcomiccu.feature.account.appContainer
 import com.jmcomiccu.core.vector
 import com.jmcomiccu.comic.ComicCard
 import com.jmcomiccu.feature.comic.ComicCover
@@ -75,6 +76,7 @@ fun SearchScreen(initialQuery: String, onBack: () -> Unit, onNavigate: (AppRoute
     val chart by viewModel.chart.collectAsStateWithLifecycle()
     val hotTags by viewModel.hotTags.collectAsStateWithLifecycle()
     val controller = LocalAppController.current
+    val taste = appContainer().taste
     val history = controller.observe { it.searchHistory }
     val field = rememberTextFieldState(initialQuery)
     val keyboard = LocalSoftwareKeyboardController.current
@@ -85,6 +87,7 @@ fun SearchScreen(initialQuery: String, onBack: () -> Unit, onNavigate: (AppRoute
         val query = text.trim()
         if (query.isNotEmpty()) {
             controller.addSearchHistory(query)
+            taste.searched(query)
             viewModel.submit(query)
             keyboard?.hide()
         }

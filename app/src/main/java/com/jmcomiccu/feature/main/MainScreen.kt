@@ -186,7 +186,11 @@ fun MainScreen(
         neighborsReady = true
     }
     val goToTab: (Int) -> Unit = { index ->
-        if (index != pagerState.targetPage) pagerScope.launch { pagerState.springAnimateToPage(index) }
+        if (index != pagerState.targetPage) {
+            pagerScope.launch { pagerState.springAnimateToPage(index) }
+        } else {
+            visibleTabs.getOrNull(index)?.let(TabScrollRequests::request)
+        }
     }
 
     var showExit by remember { mutableStateOf(false) }

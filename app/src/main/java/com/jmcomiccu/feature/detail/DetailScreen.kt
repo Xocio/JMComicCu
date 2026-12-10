@@ -68,6 +68,8 @@ import com.jmcomiccu.data.ReadingRecord
 import com.jmcomiccu.data.download.AlbumDownload
 import com.jmcomiccu.data.download.DownloadStatus
 import com.jmcomiccu.feature.account.appContainer
+import com.jmcomiccu.data.stats.ReadingLog
+import com.jmcomiccu.feature.stats.durationText
 import com.jmcomiccu.feature.account.LoginDialog
 import com.jmcomiccu.feature.comic.DetailBodySkeleton
 import com.jmcomiccu.feature.comic.DetailSkeleton
@@ -152,6 +154,7 @@ fun DetailScreen(albumId: String, onBack: () -> Unit, onNavigate: (AppRoute) -> 
     LaunchedEffect(state.detail) { state.detail?.let(bookshelf::seen) }
     val addToShelf: (ComicDetail, String) -> Unit = { detail, group ->
         bookshelf.add(detail, group)
+        viewModel.collected()
         scope.launch { snackbar.showSnackbar(shelfAddedText) }
     }
     val downloadList by downloads.albums.collectAsStateWithLifecycle()
@@ -168,6 +171,7 @@ fun DetailScreen(albumId: String, onBack: () -> Unit, onNavigate: (AppRoute) -> 
             PackageManager.PERMISSION_GRANTED
         if (!granted) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         downloads.enqueue(detail, chapters)
+        viewModel.collected()
         scope.launch { snackbar.showSnackbar(queuedText) }
     }
     LaunchedEffect(viewModel) {
@@ -733,15 +737,22 @@ private fun DetailActions(
     val downloaded = download != null && chapterIds.isNotEmpty() &&
         chapterIds.all { download.chapter(it)?.status == DownloadStatus.Done }
     val resuming = progress != null && resumeChapter != null
+    val readingLog by appContainer().readingTime.log.collectAsStateWithLifecycle()
+    val readMillis = readingLog.albums[detail.id]?.millis ?: 0L
     DetailCard {
+        val hint = when {
+            progress != null && resumeChapter != null && detail.chapters.size > 1 ->
+                stringResource(R.string.detail_continue_chapter, resumeChapter.number, progress.page + 1)
+            progress != null && resumeChapter != null -> stringResource(R.string.detail_continue_page, progress.page + 1)
+            detail.chapters.size > 1 -> stringResource(R.string.detail_start_chapter_hint)
+            else -> stringResource(R.string.detail_start_page_hint)
+        }
         ReadButton(
             title = stringResource(if (resuming) R.string.detail_continue else R.string.start_reading),
-            hint = when {
-                progress != null && resumeChapter != null && detail.chapters.size > 1 ->
-                    stringResource(R.string.detail_continue_chapter, resumeChapter.number, progress.page + 1)
-                progress != null && resumeChapter != null -> stringResource(R.string.detail_continue_page, progress.page + 1)
-                detail.chapters.size > 1 -> stringResource(R.string.detail_start_chapter_hint)
-                else -> stringResource(R.string.detail_start_page_hint)
+            hint = if (readMillis >= ReadingLog.MinuteMillis) {
+                "$hint · " + stringResource(R.string.detail_reading_time, durationText(readMillis))
+            } else {
+                hint
             },
             onClick = onRead,
         )

@@ -52,6 +52,8 @@ class StartupBenchmark {
             passWelcome()
         },
     ) {
+        scrollFeed()
+        openDetail()
         swipeTabs()
         visitSettings()
     }

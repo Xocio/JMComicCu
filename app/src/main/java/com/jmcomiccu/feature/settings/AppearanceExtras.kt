@@ -65,7 +65,7 @@ const val KeyColorFromBackground: Int = 1
 @Immutable
 @Serializable
 data class AppearanceExtras(
-    val navLabels: NavLabelMode = NavLabelMode.IconOnly,
+    val navLabels: NavLabelMode = NavLabelMode.IconAndText,
     val uiScale: Int = 100,
     val smoothCorners: Boolean = true,
     val pageTransition: PageTransition = PageTransition.Slide,

@@ -127,6 +127,9 @@ sealed interface AppRoute : NavKey {
     data object Interests : AppRoute
 
     @Serializable
+    data object ReadingStats : AppRoute
+
+    @Serializable
     data class Comments(val albumId: String, val title: String = "", val compose: Boolean = false) : AppRoute
 
     @Serializable

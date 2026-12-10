@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     OverlayHost {
                         AppRoot(
                             agreementAccepted = settings.agreementAccepted,
+                            setupPending = settings.setupPending,
                             pageTransition = settings.extras.pageTransition,
                         )
                     }

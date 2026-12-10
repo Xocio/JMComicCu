@@ -11,8 +11,14 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -25,6 +31,7 @@ import com.zeroui.kit.glass.LocalGlassHeader
 import com.zeroui.kit.glass.rememberTopBarBackdrop
 import com.zeroui.kit.glass.topBarBlurSource
 import com.zeroui.kit.glass.topBarColor
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
@@ -50,6 +57,7 @@ fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
  *
  * @param onBack Shows a back button when not null.
  * @param bottomInset Extra bottom padding added to the content padding.
+ * @param onScrollToTop Scrolls the content back to its top; runs when the top bar is tapped and when [topRequests] increases.
  */
 @Composable
 fun ZeroPageFrame(
@@ -59,10 +67,20 @@ fun ZeroPageFrame(
     actions: @Composable RowScope.() -> Unit = {},
     bottomInset: Dp = 0.dp,
     snackbarHost: @Composable () -> Unit = {},
+    topRequests: Int = 0,
+    onScrollToTop: (suspend () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scrollBehavior = rememberTopBarScrollBehavior()
     val backdrop = rememberTopBarBackdrop()
+    val scrollToTop by rememberUpdatedState(onScrollToTop)
+    val tapScope = rememberCoroutineScope()
+    LaunchedEffect(topRequests) {
+        if (topRequests > 0) {
+            scrollBehavior.expand()
+            scrollToTop?.invoke()
+        }
+    }
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         snackbarHost = snackbarHost,
@@ -70,6 +88,12 @@ fun ZeroPageFrame(
             BlurredTopBar(backdrop, scrollBehavior) {
                 TopAppBar(
                     title = title,
+                    modifier = if (onScrollToTop == null) Modifier else Modifier.pointerInput(Unit) {
+                        detectTapGestures {
+                            scrollBehavior.expand()
+                            tapScope.launch { scrollToTop?.invoke() }
+                        }
+                    },
                     color = topBarColor(backdrop),
                     navigationIcon = { if (onBack != null) BackButton(onBack) },
                     actions = actions,
@@ -117,6 +141,7 @@ fun ZeroPage(
     actions: @Composable RowScope.() -> Unit = {},
     bottomInset: Dp = 0.dp,
     listState: LazyListState = rememberLazyListState(),
+    topRequests: Int = 0,
     maxContentWidth: Dp = ReadableContentWidth,
     content: LazyListScope.() -> Unit,
 ) {
@@ -126,6 +151,8 @@ fun ZeroPage(
         onBack = onBack,
         actions = actions,
         bottomInset = bottomInset,
+        topRequests = topRequests,
+        onScrollToTop = { listState.animateScrollToItem(0) },
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
             LazyColumn(

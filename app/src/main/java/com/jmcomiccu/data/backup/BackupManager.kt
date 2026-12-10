@@ -9,6 +9,8 @@ import com.jmcomiccu.data.feed.TasteRepository
 import com.jmcomiccu.data.feed.TasteState
 import com.jmcomiccu.data.shelf.Bookshelf
 import com.jmcomiccu.data.shelf.BookshelfRepository
+import com.jmcomiccu.data.stats.ReadingLog
+import com.jmcomiccu.data.stats.ReadingTimeRepository
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -24,6 +26,7 @@ data class AppBackup(
     val shelf: Bookshelf? = null,
     val history: List<ReadingRecord> = emptyList(),
     val taste: TasteState? = null,
+    val readingTime: ReadingLog? = null,
 ) {
     companion object {
         const val Format = "jmcomiccu-backup-1"
@@ -38,6 +41,7 @@ data class BackupPreview(
     val historyRecords: Int,
     val hasSettings: Boolean,
     val hasTaste: Boolean,
+    val hasReadingTime: Boolean = false,
 )
 
 /** Changes made by a restore. */
@@ -46,6 +50,7 @@ data class RestoreResult(
     val historyAdded: Int,
     val settingsRestored: Boolean,
     val tasteRestored: Boolean,
+    val readingDaysAdded: Int = 0,
 )
 
 /** Writes and reads [AppBackup] files. */
@@ -56,6 +61,7 @@ class BackupManager(
     private val taste: TasteRepository,
     private val appVersion: String,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val readingTime: ReadingTimeRepository? = null,
 ) {
     /** Backup of the current data as JSON text. */
     fun export(): String {
@@ -68,6 +74,7 @@ class BackupManager(
             shelf = bookshelf.shelf.value,
             history = history.records.value,
             taste = taste.state.value,
+            readingTime = readingTime?.log?.value?.takeUnless { it.empty },
         )
         return JsonFormat.encodeToString(AppBackup.serializer(), backup)
     }
@@ -81,11 +88,12 @@ class BackupManager(
             historyRecords = backup.history.size,
             hasSettings = backup.settings != null,
             hasTaste = backup.taste != null,
+            hasReadingTime = backup.readingTime?.empty == false,
         )
     }
 
     /**
-     * Restores [text]: shelf and history are merged, settings and the taste profile are replaced.
+     * Restores [text]: shelf, history and reading time are merged, settings and the taste profile are replaced.
      * Agreement, home background and update state of this device stay. Returns null when [text] is not a backup.
      */
     fun restore(text: String): RestoreResult? {
@@ -95,11 +103,13 @@ class BackupManager(
         val restoredSettings = backup.settings?.let { SettingsCodec.decode(JsonObject(it - DeviceKeys).toString()) }
         if (restoredSettings != null) settings.update { current -> restoredSettings.keepDeviceValues(current) }
         backup.taste?.let(taste::restore)
+        val readingDaysAdded = backup.readingTime?.let { log -> readingTime?.merge(log) } ?: 0
         return RestoreResult(
             shelfAdded = shelfAdded,
             historyAdded = historyAdded,
             settingsRestored = restoredSettings != null,
             tasteRestored = backup.taste != null,
+            readingDaysAdded = readingDaysAdded,
         )
     }
 
@@ -108,6 +118,7 @@ class BackupManager(
 
     private fun AppSettings.keepDeviceValues(current: AppSettings): AppSettings = copy(
         agreementVersion = current.agreementVersion,
+        setupPending = current.setupPending,
         homeBackground = current.homeBackground,
         lastUpdateCheck = current.lastUpdateCheck,
         skippedUpdate = current.skippedUpdate,
@@ -115,7 +126,7 @@ class BackupManager(
 
     private companion object {
         /** Settings tied to this device or this install; never written to a backup. */
-        val DeviceKeys = setOf("agreementVersion", "homeBackground", "lastUpdateCheck", "skippedUpdate")
+        val DeviceKeys = setOf("agreementVersion", "setupPending", "homeBackground", "lastUpdateCheck", "skippedUpdate")
         val JsonFormat = Json {
             ignoreUnknownKeys = true
             encodeDefaults = true

@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.Dp
 import com.jmcomiccu.R
 import com.jmcomiccu.core.appViewModel
 import com.jmcomiccu.core.vector
+import com.jmcomiccu.feature.main.MainTab
+import com.jmcomiccu.feature.main.ScrollToTopEffect
 import com.jmcomiccu.feature.settings.homeTitleText
 import com.jmcomiccu.navigation.AppRoute
 import com.zeroui.kit.components.Icon
@@ -37,7 +39,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Home tab: recommended albums four per screen, with search and settings in the top bar; double-tapping the bar returns to the first screen. */
+/** Home tab: recommended albums four per screen, with search and settings in the top bar; tapping the bar or the Home tab again returns to the first screen. */
 @Composable
 fun HomeScreen(
     bottomPadding: Dp,
@@ -45,18 +47,19 @@ fun HomeScreen(
     onUpdateClick: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
 ) {
-    val viewModel = appViewModel { FeedViewModel(feed, taste) }
+    val viewModel = appViewModel { FeedViewModel(feed, taste, history) }
     val homeBackground = LocalPageBackground.current ?: rememberPageBackground()
 
     CompositionLocalProvider(LocalPageBackground provides homeBackground) {
         val scrollBehavior = rememberTopBarScrollBehavior()
         val topBarBackdrop = rememberTopBarBackdrop()
         var scrollToTop by remember { mutableIntStateOf(0) }
+        ScrollToTopEffect(MainTab.Home) { scrollToTop++ }
         Scaffold(
             topBar = {
                 BlurredTopBar(topBarBackdrop, scrollBehavior) {
                     TopAppBar(
-                        modifier = Modifier.pointerInput(Unit) { detectTapGestures(onDoubleTap = { scrollToTop++ }) },
+                        modifier = Modifier.pointerInput(Unit) { detectTapGestures(onTap = { scrollToTop++ }) },
                         color = topBarColor(topBarBackdrop),
                         title = homeTitleText(stringResource(R.string.app_name)),
                         largeTitle = stringResource(R.string.home_large_title),

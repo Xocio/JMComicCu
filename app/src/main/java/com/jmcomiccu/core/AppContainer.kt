@@ -45,6 +45,7 @@ import com.jmcomiccu.data.download.DownloadService
 import com.jmcomiccu.data.download.HttpPageFetcher
 import com.jmcomiccu.data.download.NetworkMonitor
 import com.jmcomiccu.data.shelf.BookshelfRepository
+import com.jmcomiccu.data.stats.ReadingTimeRepository
 import io.kazusa.jmcomic.core.runtime.JmxCore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,7 +88,7 @@ class AppContainer(context: Context) {
     val explore: ExploreSource get() = service
     val member: MemberSource get() = service
     val taste: TasteRepository by lazy {
-        TasteRepository(FileTextStore(appContext.filesDir.resolve("taste_profile.json")), scope)
+        TasteRepository(FileTextStore(appContext.filesDir.resolve("taste_profile.json")), scope, saveDelayMillis = 800L)
     }
     val feed: FeedRepository by lazy { FeedRepository(service, service, taste) }
     val account: AccountRepository by lazy {
@@ -134,8 +135,11 @@ class AppContainer(context: Context) {
     val history: ReadingHistoryRepository by lazy {
         ReadingHistoryRepository(SharedPreferencesTextStore(appContext, UserPreferences, "reading_history"))
     }
+    val readingTime: ReadingTimeRepository by lazy {
+        ReadingTimeRepository(FileTextStore(appContext.filesDir.resolve("reading_time.json")), scope)
+    }
     val backup: BackupManager by lazy {
-        BackupManager(settings, bookshelf, history, taste, BuildConfig.VERSION_NAME)
+        BackupManager(settings, bookshelf, history, taste, appVersion = BuildConfig.VERSION_NAME, readingTime = readingTime)
     }
 }
 

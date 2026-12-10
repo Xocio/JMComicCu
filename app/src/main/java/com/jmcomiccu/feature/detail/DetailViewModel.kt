@@ -12,6 +12,7 @@ import com.jmcomiccu.data.ReadingHistoryRepository
 import com.jmcomiccu.data.feed.AlbumFeatures
 import com.jmcomiccu.data.feed.TasteRepository
 import com.jmcomiccu.data.feed.TasteSignal
+import com.jmcomiccu.data.feed.TitleKeywords
 import com.jmcomiccu.data.ReadingRecord
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -53,9 +54,13 @@ class DetailViewModel(
     history: ReadingHistoryRepository,
     private val albumId: String,
     private val taste: TasteRepository? = null,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val state = MutableStateFlow(DetailUiState())
     private val events = Channel<DetailEvent>(Channel.BUFFERED)
+    private var openedAt = 0L
+    private var engaged = false
+    private var collectedOnce = false
 
     val uiState: StateFlow<DetailUiState> = state.asStateFlow()
 
@@ -68,6 +73,19 @@ class DetailViewModel(
 
     init {
         load()
+    }
+
+    /** Records adding the album to the shelf or the download queue. */
+    fun collected() {
+        engaged = true
+        if (collectedOnce) return
+        collectedOnce = true
+        taste?.record(albumId, TasteSignal.Collect)
+    }
+
+    /** Leaving within [BounceMillis] of loading without any action counts against the album. */
+    override fun onCleared() {
+        if (openedAt > 0 && !engaged && clock() - openedAt < BounceMillis) taste?.record(albumId, TasteSignal.Bounce)
     }
 
     fun retry() {
@@ -87,6 +105,7 @@ class DetailViewModel(
             when (val outcome = accountSource.toggleFavorite(albumId, current.favorite)) {
                 is Outcome.Ok -> {
                     state.update { it.copy(favorite = outcome.value, favoriteBusy = false) }
+                    engaged = true
                     if (outcome.value) taste?.record(albumId, TasteSignal.Favorite)
                     account.update { user ->
                         val count = user.favoriteCount ?: return@update user
@@ -114,6 +133,7 @@ class DetailViewModel(
             when (val outcome = accountSource.like(albumId)) {
                 is Outcome.Ok -> {
                     state.update { it.copy(liked = true, likeBusy = false) }
+                    engaged = true
                     taste?.record(albumId, TasteSignal.Like)
                     events.trySend(DetailEvent.Liked)
                 }
@@ -130,7 +150,13 @@ class DetailViewModel(
             state.value = when (val outcome = comics.detail(albumId)) {
                 is Outcome.Ok -> {
                     val detail = outcome.value
-                    taste?.record(albumId, TasteSignal.Open, AlbumFeatures(detail.tags, detail.authors))
+                    taste?.opened(
+                        albumId = albumId,
+                        title = detail.title,
+                        features = AlbumFeatures(detail.tags, detail.authors, TitleKeywords.of(detail.title)),
+                        related = detail.related,
+                    )
+                    openedAt = clock()
                     DetailUiState(
                         detail = detail,
                         loading = false,
@@ -143,3 +169,5 @@ class DetailViewModel(
         }
     }
 }
+
+private const val BounceMillis = 4_000L

@@ -42,9 +42,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
 import com.zeroui.kit.motion.LocalReducedMotion
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -106,13 +104,13 @@ fun ComicTile(
 ) {
     val coverHero = LocalCoverHero.current
     val reduced = LocalReducedMotion.current
-    val bounds = remember { arrayOfNulls<Rect>(1) }
+    val anchor = remember { HeroAnchor() }
     Column(
         modifier = modifier
             .clip(CoverShape)
             .combinedClickable(
                 onClick = {
-                    val source = bounds[0]
+                    val source = anchor.bounds()
                     if (hero && !reduced && source != null) {
                         coverHero.launch(comic.id, comic.coverUrl, comic.title, source, CoverRadius)
                     }
@@ -126,7 +124,7 @@ fun ComicTile(
             comic.coverUrl,
             Modifier
                 .fillMaxWidth()
-                .then(if (hero) Modifier.onGloballyPositioned { bounds[0] = it.heroBounds() }.heroSource(comic.id) else Modifier),
+                .then(if (hero) Modifier.heroAnchor(anchor).heroSource(coverHero, comic.id) else Modifier),
         )
         Text(
             text = comic.title,

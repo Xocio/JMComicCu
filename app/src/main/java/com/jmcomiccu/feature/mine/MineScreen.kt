@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +42,7 @@ import com.jmcomiccu.comic.DailyDay
 import com.jmcomiccu.comic.Outcome
 import com.jmcomiccu.comic.UserAccount
 import com.jmcomiccu.core.vector
+import com.jmcomiccu.feature.main.ScrollToTopEffect
 import com.jmcomiccu.data.CheckInState
 import com.jmcomiccu.feature.account.LoginDialog
 import com.jmcomiccu.feature.account.appAccount
@@ -48,6 +51,7 @@ import com.jmcomiccu.feature.main.MainTab
 import com.jmcomiccu.feature.main.navLayout
 import com.jmcomiccu.feature.settings.LocalAppController
 import com.jmcomiccu.feature.settings.observe
+import com.jmcomiccu.feature.stats.ReadingTimeCard
 import com.jmcomiccu.navigation.AppRoute
 import com.zeroui.kit.components.ArrowPreference
 import com.zeroui.kit.components.Card
@@ -125,6 +129,7 @@ fun MineScreen(bottomPadding: Dp, onNavigate: (AppRoute) -> Unit) {
     val records by container.history.records.collectAsStateWithLifecycle()
     val downloads by container.downloads.albums.collectAsStateWithLifecycle()
     val shelf by container.bookshelf.shelf.collectAsStateWithLifecycle()
+    val readingLog by container.readingTime.log.collectAsStateWithLifecycle()
     val shelfTabHidden = controller.observe { MainTab.Shelf in it.navLayout().hidden }
     val autoCheckIn = controller.observe { it.autoCheckIn }
     var showLogin by rememberSaveable { mutableStateOf(false) }
@@ -134,9 +139,13 @@ fun MineScreen(bottomPadding: Dp, onNavigate: (AppRoute) -> Unit) {
         value = if (account == null) null else (container.member.unreadCount() as? Outcome.Ok)?.value
     }
 
+    var topRequests by remember { mutableIntStateOf(0) }
+    ScrollToTopEffect(MainTab.Mine) { topRequests++ }
+
     ZeroPage(
         title = stringResource(R.string.tab_mine),
         bottomInset = bottomPadding,
+        topRequests = topRequests,
         actions = {
             IconButton(onClick = { onNavigate(AppRoute.AppSettings) }) {
                 Icon(
@@ -176,6 +185,14 @@ fun MineScreen(bottomPadding: Dp, onNavigate: (AppRoute) -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+        item(key = "readingTime") {
+            ReadingTimeCard(
+                repository = container.readingTime,
+                log = readingLog,
+                onClick = { onNavigate(AppRoute.ReadingStats) },
+                modifier = Modifier.fillMaxWidth().padding(CardPadding),
+            )
         }
         item(key = "checkIn") {
             CheckInCard(

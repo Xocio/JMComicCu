@@ -2,14 +2,16 @@ package com.zeroui.baselineprofile
 
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
 
 /** Package of the app under test. */
 const val TargetPackage = "com.jmcomiccu"
 
 private const val WaitMillis = 5_000L
-private const val WelcomeSteps = 10
-private const val WelcomeStepMillis = 1_200L
+private const val FeedScreens = 4
+private const val FeedPauseMillis = 600L
+private const val DetailWaitMillis = 2_500L
 private const val SwipeSteps = 30
 
 /** Reads a string of the target app by resource name. */
@@ -18,20 +20,51 @@ private fun MacrobenchmarkScope.targetString(name: String): String {
     return resources.getString(resources.getIdentifier(name, "string", TargetPackage))
 }
 
-/** Clicks through the welcome flow when it is showing. */
+/** Types the agreement phrase, accepts the user agreement and finishes the appearance setup when they are showing. */
 fun MacrobenchmarkScope.passWelcome() {
-    val next = targetString("action_next")
-    val start = targetString("action_get_started")
     val settings = targetString("app_settings")
     device.executeShellCommand("pm grant $TargetPackage android.permission.POST_NOTIFICATIONS")
-    repeat(WelcomeSteps) {
-        if (device.hasObject(By.desc(settings))) return
-        val button = device.findObject(By.text(start)) ?: device.findObject(By.text(next))
-        button?.click()
-        device.waitForIdle()
-        Thread.sleep(WelcomeStepMillis)
+    if (device.wait(Until.hasObject(By.desc(settings)), WaitMillis)) return
+    val field = device.findObject(By.clazz("android.widget.EditText")) ?: return
+    field.text = targetString("agreement_phrase")
+    device.waitForIdle()
+    device.findObject(By.text(targetString("agreement_accept")))?.click()
+    val done = targetString("setup_done")
+    if (device.wait(Until.hasObject(By.text(done)), WaitMillis) != true) {
+        device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(By.text(done)))
     }
+    device.findObject(By.text(done))?.click()
     device.wait(Until.hasObject(By.desc(settings)), WaitMillis)
+}
+
+/** Scrolls the home feed down a few screens and back up. */
+fun MacrobenchmarkScope.scrollFeed() {
+    val x = device.displayWidth / 2
+    val top = device.displayHeight / 4
+    val bottom = device.displayHeight * 3 / 4
+    repeat(FeedScreens) {
+        device.swipe(x, bottom, x, top, SwipeSteps)
+        device.waitForIdle()
+        Thread.sleep(FeedPauseMillis)
+    }
+    repeat(FeedScreens) {
+        device.swipe(x, top, x, bottom, SwipeSteps)
+        device.waitForIdle()
+    }
+}
+
+/** Opens the first feed card, scrolls its detail page and returns. */
+fun MacrobenchmarkScope.openDetail() {
+    device.click(device.displayWidth / 4, device.displayHeight / 3)
+    device.waitForIdle()
+    Thread.sleep(DetailWaitMillis)
+    val x = device.displayWidth / 2
+    repeat(2) {
+        device.swipe(x, device.displayHeight * 3 / 4, x, device.displayHeight / 4, SwipeSteps)
+        device.waitForIdle()
+    }
+    device.pressBack()
+    device.waitForIdle()
 }
 
 /** Swipes across the main tabs and back. */

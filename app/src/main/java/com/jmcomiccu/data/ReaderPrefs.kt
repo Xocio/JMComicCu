@@ -25,6 +25,13 @@ enum class ReaderBackground {
     Auto,
 }
 
+/** Decode resolution of reader pages as a share of the screen width. */
+enum class ImageQuality(val scale: Float) {
+    High(1f),
+    Medium(0.75f),
+    Low(0.5f),
+}
+
 /** Reader options. */
 @Immutable
 @Serializable
@@ -47,6 +54,8 @@ data class ReaderPrefs(
     val showStatus: Boolean = true,
     /** Vertical strip no wider than a readable width on wide windows. */
     val limitWideWidth: Boolean = true,
+    /** Decode resolution of the pages; lower values use less memory and scroll more smoothly. */
+    val imageQuality: ImageQuality = ImageQuality.High,
 ) {
     val paged: Boolean get() = mode != ReaderMode.Vertical
 }

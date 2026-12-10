@@ -29,6 +29,7 @@ import com.jmcomiccu.feature.account.FavoritesScreen
 import com.jmcomiccu.feature.account.appContainer
 import com.jmcomiccu.feature.account.HistoryScreen
 import com.jmcomiccu.feature.agreement.AgreementGate
+import com.jmcomiccu.feature.setup.AppearanceSetup
 import com.jmcomiccu.feature.community.CommentsScreen
 import com.jmcomiccu.feature.community.NotificationsScreen
 import com.jmcomiccu.feature.community.TagFavoritesScreen
@@ -72,6 +73,7 @@ import com.jmcomiccu.feature.explore.NovelsScreen
 import com.jmcomiccu.feature.explore.TagBlockScreen
 import com.jmcomiccu.feature.explore.TasksScreen
 import com.jmcomiccu.feature.explore.TrackingScreen
+import com.jmcomiccu.feature.stats.ReadingStatsScreen
 import com.jmcomiccu.navigation.AppRoute
 import com.jmcomiccu.navigation.LocalNavigate
 import com.jmcomiccu.feature.account.RegisterScreen
@@ -81,20 +83,28 @@ import top.yukonga.miuix.kmp.nav.core.NavController
 import top.yukonga.miuix.kmp.nav.core.rememberNavController
 import kotlinx.coroutines.launch
 
-/** Shows the user agreement until it is accepted, then the main navigation graph. */
+/** First-launch stages before the main navigation graph. */
+private enum class RootStage { Agreement, Setup, App }
+
+/** Shows the user agreement until it is accepted, then the first-launch appearance setup, then the main navigation graph. */
 @Composable
-fun AppRoot(agreementAccepted: Boolean, pageTransition: PageTransition) {
+fun AppRoot(agreementAccepted: Boolean, setupPending: Boolean, pageTransition: PageTransition) {
     val controller = LocalAppController.current
     val activity = LocalActivity.current
+    val stage = when {
+        !agreementAccepted -> RootStage.Agreement
+        setupPending -> RootStage.Setup
+        else -> RootStage.App
+    }
     AnimatedContent(
-        targetState = agreementAccepted,
+        targetState = stage,
         transitionSpec = { ZeroMotion.crossFade() },
         label = "appRoot",
-    ) { completed ->
-        if (completed) {
-            AppNavGraph(pageTransition)
-        } else {
-            AgreementGate(onAccept = controller::acceptAgreement, onDecline = { activity?.finish() })
+    ) { current ->
+        when (current) {
+            RootStage.Agreement -> AgreementGate(onAccept = controller::acceptAgreement, onDecline = { activity?.finish() })
+            RootStage.Setup -> AppearanceSetup(onDone = controller::finishSetup)
+            RootStage.App -> AppNavGraph(pageTransition)
         }
     }
 }
@@ -271,6 +281,7 @@ private fun AppPages(controller: NavController, pageTransition: PageTransition) 
         page<AppRoute.Tasks>(controller) { TasksScreen(onBack = back) }
         page<AppRoute.CheckInHistory>(controller) { CheckInHistoryScreen(onBack = back) }
         page<AppRoute.Interests>(controller) { InterestsScreen(onBack = back, onNavigate = go) }
+        page<AppRoute.ReadingStats>(controller) { ReadingStatsScreen(onBack = back, onNavigate = go) }
     }
 }
 

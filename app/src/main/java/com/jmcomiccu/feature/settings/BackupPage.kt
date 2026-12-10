@@ -135,6 +135,7 @@ private fun previewText(preview: BackupPreview): String {
         add(stringResource(R.string.backup_preview_counts, preview.shelfAlbums, preview.historyRecords))
         if (preview.hasSettings) add(stringResource(R.string.backup_preview_settings))
         if (preview.hasTaste) add(stringResource(R.string.backup_preview_taste))
+        if (preview.hasReadingTime) add(stringResource(R.string.backup_preview_reading_time))
     }
     return lines.joinToString("\n")
 }

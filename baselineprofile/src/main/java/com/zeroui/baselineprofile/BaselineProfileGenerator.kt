@@ -17,6 +17,8 @@ class BaselineProfileGenerator {
         pressHome()
         startActivityAndWait()
         passWelcome()
+        scrollFeed()
+        openDetail()
         swipeTabs()
         visitSettings()
     }

@@ -16,6 +16,9 @@ import com.jmcomiccu.data.feed.TasteRepository
 import com.jmcomiccu.data.feed.TasteState
 import com.jmcomiccu.data.feed.Weighted
 import com.jmcomiccu.data.shelf.BookshelfRepository
+import com.jmcomiccu.data.stats.AlbumRef
+import com.jmcomiccu.data.stats.ReadingTimeRepository
+import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,7 +56,25 @@ class BackupManagerTest {
         val shelf = BookshelfRepository(NoSource, MemoryTextStore(), scope, clock = { 1_000L }, requestGapMillis = 0L)
         val history = ReadingHistoryRepository(MemoryTextStore(), clock = { 2_000L })
         val taste = TasteRepository(MemoryTextStore(), scope, Dispatchers.Unconfined)
-        val backup = BackupManager(settings, shelf, history, taste, appVersion = "1.0", clock = { 3_000L })
+        val readingTime = ReadingTimeRepository(MemoryTextStore(), clock = { 86_400_000L * 20_000 + 43_200_000L }, zone = { ZoneOffset.UTC })
+        val backup = BackupManager(settings, shelf, history, taste, appVersion = "1.0", clock = { 3_000L }, readingTime = readingTime)
+    }
+
+    @Test
+    fun readingTimeIsMergedOnRestore() {
+        val source = Device()
+        source.readingTime.add(AlbumRef("7", "T7", ""), millis = 25 * 60_000L, pages = 3)
+        val text = source.backup.export()
+        assertTrue(source.backup.preview(text)!!.hasReadingTime)
+
+        val target = Device()
+        val result = target.backup.restore(text)!!
+        assertEquals(1, result.readingDaysAdded)
+        assertEquals(25 * 60_000L, target.readingTime.log.value.albums.getValue("7").millis)
+        assertTrue(target.readingTime.log.value.checkedIn(20_000L))
+
+        assertEquals(0, target.backup.restore(text)!!.readingDaysAdded)
+        assertEquals(25 * 60_000L, target.readingTime.log.value.day(20_000L).millis)
     }
 
     @After

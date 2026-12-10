@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -59,6 +62,9 @@ import com.jmcomiccu.comic.isEventSection
 import com.jmcomiccu.core.appViewModel
 import com.jmcomiccu.core.vector
 import com.jmcomiccu.core.windowWidth
+import com.jmcomiccu.feature.main.MainTab
+import com.jmcomiccu.feature.main.ScrollToTopEffect
+import com.jmcomiccu.feature.main.TabScrollRequests
 import com.jmcomiccu.feature.comic.GridEdge
 import com.jmcomiccu.feature.comic.ComicGridCells
 import com.jmcomiccu.feature.comic.ComicRowTile
@@ -170,13 +176,19 @@ fun CategoryScreen(bottomPadding: Dp, onNavigate: (AppRoute) -> Unit) {
     val weekly by hub.weekly.collectAsStateWithLifecycle()
     val latest by hub.latest.collectAsStateWithLifecycle()
     val tags by hub.tags.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
     val scrollBehavior = rememberTopBarScrollBehavior()
+    ScrollToTopEffect(MainTab.Discover) {
+        scrollBehavior.expand()
+        listState.animateScrollToItem(0)
+    }
     val topBarBackdrop = rememberTopBarBackdrop()
     val categoryColumns = if (windowWidth() >= 600.dp) 8 else 4
     Scaffold(
         topBar = {
             BlurredTopBar(topBarBackdrop, scrollBehavior) {
                 TopAppBar(
+                    modifier = Modifier.pointerInput(Unit) { detectTapGestures { TabScrollRequests.request(MainTab.Discover) } },
                     color = topBarColor(topBarBackdrop),
                     title = stringResource(R.string.tab_discover),
                     scrollBehavior = scrollBehavior,
@@ -195,6 +207,7 @@ fun CategoryScreen(bottomPadding: Dp, onNavigate: (AppRoute) -> Unit) {
         },
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .nestedScroll(scrollBehavior.nestedScrollConnection)

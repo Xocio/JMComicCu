@@ -16,11 +16,12 @@ import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import coil3.request.Options
-import coil3.request.allowHardware
+import coil3.request.bitmapConfig
 import coil3.request.crossfade
 import coil3.size.Dimension
 import coil3.size.Size
 import coil3.size.pxOrElse
+import com.jmcomiccu.data.ImageQuality
 import io.kazusa.jmcomic.core.image.ImagePipeline
 import io.kazusa.jmcomic.core.image.ImagePlan
 import io.kazusa.jmcomic.core.protocol.JmxProtocolConstants
@@ -52,6 +53,7 @@ fun coverRequest(context: Context, url: String, placeholderUrl: String? = null):
  *
  * Scrambled pages are decoded at [viewportWidthPx] and restored by [ScrambledDecoder].
  * [placeholderWidthPx] names a decode width whose cached image is shown while this one loads.
+ * [quality] scales both widths.
  */
 fun readerPageRequest(
     context: Context,
@@ -59,19 +61,24 @@ fun readerPageRequest(
     viewportWidthPx: Int,
     retryKey: Int,
     placeholderWidthPx: Int? = null,
+    quality: ImageQuality = ImageQuality.High,
 ): ImageRequest {
+    val width = scaledWidth(viewportWidthPx, quality)
+    val placeholder = placeholderWidthPx?.let { scaledWidth(it, quality) }
     val builder = ImageRequest.Builder(context)
         .data(page.url)
         .httpHeaders(page.headers.toNetworkHeaders())
-        .allowHardware(!page.plan.requiresRestore)
         .crossfade(false)
-        .memoryCacheKey(readerMemoryKey(page, viewportWidthPx, retryKey))
-        .placeholderMemoryCacheKey(placeholderWidthPx?.let { readerMemoryKey(page, it, retryKey) })
+        .memoryCacheKey(readerMemoryKey(page, width, retryKey))
+        .placeholderMemoryCacheKey(placeholder?.let { readerMemoryKey(page, it, retryKey) })
         .diskCacheKey(page.plan.cacheKey)
-        .size(Size(viewportWidthPx, Dimension.Undefined))
+        .size(Size(width, Dimension.Undefined))
     if (page.plan.requiresRestore) builder.decoderFactory(ScrambledDecoderFactory(page.plan))
     return builder.build()
 }
+
+private fun scaledWidth(widthPx: Int, quality: ImageQuality): Int =
+    if (quality == ImageQuality.High) widthPx else (widthPx * quality.scale).toInt().coerceAtLeast(1)
 
 private fun Map<String, String>.toNetworkHeaders(): NetworkHeaders =
     NetworkHeaders.Builder().apply { forEach { (key, value) -> set(key, value) } }.build()
@@ -89,7 +96,8 @@ private class ScrambledDecoder(
         val requested = options.size.width.pxOrElse { 0 }
         val targetWidth = if (bounds.outWidth > 0 && requested in 1 until bounds.outWidth) requested else bounds.outWidth
         val sampleSize = scrambledSampleSize(bounds.outWidth, bounds.outHeight, targetWidth, plan.segmentCount)
-        val bitmap = restoreScrambled(bytes, plan.segmentCount, sampleSize)
+        val restored = restoreScrambled(bytes, plan.segmentCount, sampleSize)
+        val bitmap = if (options.bitmapConfig == Bitmap.Config.HARDWARE) restored.toHardware() else restored
         DecodeResult(image = bitmap.asImage(), isSampled = sampleSize > 1)
     }
 }
@@ -118,6 +126,13 @@ internal fun restoreScrambled(bytes: ByteArray, segmentCount: Int, sampleSize: I
     }
     input.recycle()
     return output
+}
+
+/** GPU copy of this bitmap; the software one is recycled. Returns this bitmap when the copy fails. */
+private fun Bitmap.toHardware(): Bitmap {
+    val copy = copy(Bitmap.Config.HARDWARE, false) ?: return this
+    recycle()
+    return copy
 }
 
 private class ScrambledDecoderFactory(private val plan: ImagePlan) : Decoder.Factory {

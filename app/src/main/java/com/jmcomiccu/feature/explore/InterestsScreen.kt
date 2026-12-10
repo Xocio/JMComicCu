@@ -54,6 +54,7 @@ class InterestsViewModel(private val taste: TasteRepository) : MessageViewModel(
     fun tags(): List<Pair<String, Double>> = taste.interests(TagPrefix, MaxInterests)
     fun authors(): List<Pair<String, Double>> = taste.interests(AuthorPrefix, MaxInterests)
     fun forget(key: String) = taste.forget(key)
+    fun unmute(key: String) = taste.unmute(key)
     fun reset() = taste.reset()
 
     companion object {
@@ -77,7 +78,8 @@ fun InterestsScreen(onBack: () -> Unit, onNavigate: (AppRoute) -> Unit) {
             item(key = "summary") { SummaryCard(tags.size, authors.size) }
             interestGroup("tags", R.string.interests_tags, tags, InterestsViewModel.TagPrefix, viewModel::forget, search)
             interestGroup("authors", R.string.interests_authors, authors, InterestsViewModel.AuthorPrefix, viewModel::forget, search)
-            if (tags.isNotEmpty() || authors.isNotEmpty()) {
+            mutedGroup(state.muted, viewModel::unmute)
+            if (tags.isNotEmpty() || authors.isNotEmpty() || state.muted.isNotEmpty()) {
                 item(key = "reset") {
                     Card(
                         modifier = Modifier.padding(horizontal = BlockEdge, vertical = 12.dp),
@@ -185,6 +187,48 @@ private fun LazyListScope.interestGroup(
                         .clickable { expanded = !expanded }
                         .padding(vertical = 12.dp),
                 )
+            }
+        }
+    }
+}
+
+/** Blocked authors and tags with an unblock button each. */
+private fun LazyListScope.mutedGroup(keys: List<String>, onUnmute: (String) -> Unit) {
+    if (keys.isEmpty()) return
+    item(key = "muted-title") { SectionTitle(stringResource(R.string.interests_muted)) }
+    item(key = "muted-card") {
+        Card(modifier = Modifier.padding(horizontal = BlockEdge, vertical = 6.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+            keys.asReversed().forEach { key ->
+                val name = key.substringAfter(':')
+                val label = if (key.startsWith(InterestsViewModel.AuthorPrefix)) {
+                    stringResource(R.string.interests_muted_author, name)
+                } else {
+                    stringResource(R.string.interests_muted_tag, name)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = label,
+                        color = ZeroTheme.colors.content,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        modifier = Modifier.padding(start = 8.dp).size(36.dp).clip(CircleShape).clickable { onUnmute(key) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Symbol.Close1.vector(),
+                            contentDescription = stringResource(R.string.interests_unmute),
+                            tint = ZeroTheme.colors.contentMuted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
             }
         }
     }

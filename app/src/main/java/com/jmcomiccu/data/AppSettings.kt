@@ -22,6 +22,8 @@ import com.zeroui.kit.theme.PaletteStyle
 @Serializable
 data class AppSettings(
     val agreementVersion: Int = 0,
+    /** True from the first agreement acceptance until the appearance setup is finished. */
+    val setupPending: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.System,
     val uiStyle: UiStyle = UiStyle.Miuix,
     val monet: Boolean = false,

@@ -128,6 +128,21 @@ fun Modifier.heroSource(albumId: String): Modifier = composed {
     graphicsLayer { alpha = if (hero.hides(albumId)) 0f else 1f }
 }
 
+/** Same as [heroSource] with [hero] passed in. */
+fun Modifier.heroSource(hero: CoverHero, albumId: String): Modifier =
+    graphicsLayer { alpha = if (hero.hides(albumId)) 0f else 1f }
+
+/** Last placed coordinates of a hero starting place; bounds are read only when asked. */
+class HeroAnchor {
+    internal var coordinates: LayoutCoordinates? = null
+
+    /** Root bounds of the anchored layout, or null when it is not attached. */
+    fun bounds(): Rect? = coordinates?.takeIf { it.isAttached }?.heroBounds()
+}
+
+/** Keeps the coordinates of this layout in [anchor]. */
+fun Modifier.heroAnchor(anchor: HeroAnchor): Modifier = onPlaced { anchor.coordinates = it }
+
 /** Root bounds of a layout, for [CoverHero.launch]. */
 fun LayoutCoordinates.heroBounds(): Rect {
     val origin = positionInRoot()
