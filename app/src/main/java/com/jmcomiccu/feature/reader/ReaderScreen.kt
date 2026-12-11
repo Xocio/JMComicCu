@@ -140,17 +140,33 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import androidx.compose.foundation.gestures.animateScrollBy
+import com.jmcomiccu.data.together.ReadingSpot
+import com.jmcomiccu.data.together.RoomBook
+import com.jmcomiccu.feature.account.appContainer
+import com.jmcomiccu.feature.together.PeerTrack
+import com.jmcomiccu.feature.together.TogetherOverlay
+import com.jmcomiccu.feature.together.TogetherReaderEffects
+import com.jmcomiccu.feature.together.TogetherSheet
+import com.jmcomiccu.feature.together.rememberOpenRoomBook
+import com.jmcomiccu.feature.together.unreadCount
+import com.zeroui.kit.components.Badge
+import kotlin.math.abs
+import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
 
 private const val PlaceholderRatio = 0.7f
 private const val MinBrightness = 0.02f
-private val PanelMargin = 12.dp
+internal val PanelMargin = 12.dp
 private val PageGap = 8.dp
 private val PanelMaxWidth = 640.dp
 private val WideStripWidth = 760.dp
 private const val BackgroundFadeMillis = 450
 private const val AutoActivityMillis = 30_000L
+private const val NearPages = 2
+internal const val TapScrollShare = 0.75f
+internal const val TapScrollMillis = 220
 
-/** Reader for one chapter in a vertical strip or one screen per page; a tap shows or hides the floating panels. */
+/** Reader for one chapter in a vertical strip or one screen per page; a tap shows or hides the floating panels, and in the strip a tap near the top or bottom scrolls it. */
 @Composable
 fun ReaderScreen(albumId: String, chapterId: String, onBack: () -> Unit) {
     val viewModel = appViewModel(key = "reader:$albumId:$chapterId") { ReaderViewModel(comics, history, downloads, albumId, chapterId, taste, readingTime) }
@@ -161,6 +177,10 @@ fun ReaderScreen(albumId: String, chapterId: String, onBack: () -> Unit) {
     var showChapters by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var auto by remember { mutableStateOf(false) }
+    val together = appContainer().together
+    var showTogether by rememberSaveable { mutableStateOf(false) }
+    val openTogether = { showTogether = true }
+    val room = together.room.collectAsStateWithLifecycle().value?.takeIf { it.book?.albumId == albumId }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val pageCount = state.pages.size
@@ -231,11 +251,34 @@ fun ReaderScreen(albumId: String, chapterId: String, onBack: () -> Unit) {
         auto = false
     }
     if (paged) LaunchedEffect(pagerState.currentPage) { zoom.reset() }
+    TogetherReaderEffects(
+        together = together,
+        room = room,
+        albumId = albumId,
+        chapterId = state.chapterId,
+        chapters = state.chapters,
+        pageCount = pageCount,
+        strip = listState.takeUnless { paged },
+        currentPage = { currentPage },
+        spots = viewModel.spot,
+        samePlace = { a, b -> if (paged) spreadIndexOf(spreads, a) == spreadIndexOf(spreads, b) else abs(a - b) <= 1 },
+        openChapter = viewModel::openAt,
+        scrollTo = { page ->
+            val near = abs(page - currentPage) <= NearPages
+            val index = if (paged) spreadIndexOf(spreads, page) else page
+            when {
+                paged && near -> pagerState.animateScrollToPage(index)
+                paged -> pagerState.scrollToPage(index)
+                near -> listState.animateScrollToItem(index)
+                else -> listState.scrollToItem(index)
+            }
+        },
+    )
     if (auto && pageCount > 0) {
         if (paged) {
             AutoTurnEffect(pagerState, prefs.autoTurnSeconds, onEnd = { auto = false })
         } else {
-            AutoScrollEffect(listState, prefs.autoScrollSpeed, onEnd = { auto = false })
+            AutoScrollEffect(listState, prefs.autoScrollSpeed) { auto = false }
         }
     }
 
@@ -244,6 +287,13 @@ fun ReaderScreen(albumId: String, chapterId: String, onBack: () -> Unit) {
         scope.launch {
             val target = (pagerState.currentPage + delta).coerceIn(0, spreads.size)
             pagerState.animateScrollToPage(target)
+        }
+    }
+
+    val jump: (Int) -> Unit = { direction ->
+        scope.launch {
+            val distance = zoom.size.height * TapScrollShare / zoom.transform.scale
+            listState.animateScrollBy(direction * distance, tween(TapScrollMillis))
         }
     }
 
@@ -311,7 +361,17 @@ fun ReaderScreen(albumId: String, chapterId: String, onBack: () -> Unit) {
                             state = listState,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .readerGestures(zoom) { chrome = !chrome }
+                                .readerGestures(
+                                    zoom,
+                                    immediate = { !chrome && stripTapAction(it.y, zoom.size.height) != TapAction.Toggle },
+                                ) { offset ->
+                                    val action = if (chrome) TapAction.Toggle else stripTapAction(offset.y, zoom.size.height)
+                                    when (action) {
+                                        TapAction.Previous -> jump(-1)
+                                        TapAction.Next -> jump(1)
+                                        TapAction.Toggle -> chrome = !chrome
+                                    }
+                                }
                                 .zoomed(zoom),
                             contentPadding = PaddingValues(horizontal = side),
                             verticalArrangement = Arrangement.spacedBy(if (prefs.pageGap) PageGap else 0.dp),
@@ -344,10 +404,21 @@ fun ReaderScreen(albumId: String, chapterId: String, onBack: () -> Unit) {
                 ReaderTopPanel(
                     panel = panel,
                     title = state.title,
-                    chapter = state.chapter,
+                    chapter = state.chapter?.let { chapterLabel(it) },
                     hasChapters = state.chapters.size > 1,
                     onBack = onBack,
                     onChapters = { showChapters = true },
+                    actions = {
+                        val unread = room?.unreadCount(state.chapters, state.chapterId) ?: 0
+                        if (unread > 0) Badge(unread.toString())
+                        IconButton(onClick = openTogether) {
+                            Icon(
+                                imageVector = MiuixIcons.Symbol.SharedMembers.vector(),
+                                contentDescription = stringResource(R.string.together_title),
+                                tint = if (room != null) ZeroTheme.colors.accent else ZeroTheme.colors.content,
+                            )
+                        }
+                    },
                 )
             }
 
@@ -359,6 +430,9 @@ fun ReaderScreen(albumId: String, chapterId: String, onBack: () -> Unit) {
             ) {
                 ReaderBottomPanel(
                     panel = panel,
+                    track = {
+                        if (room != null) PeerTrack(room, state.chapterId, pageCount, together::jumpTo, Modifier.padding(horizontal = 40.dp))
+                    },
                     page = dragTarget ?: currentPage,
                     pageCount = pageCount,
                     hasPrevious = state.previous != null,
@@ -376,6 +450,20 @@ fun ReaderScreen(albumId: String, chapterId: String, onBack: () -> Unit) {
                     },
                     onSettings = { showSettings = true },
                 )
+            }
+
+            if (room != null) {
+                AnimatedVisibility(
+                    visible = !chrome && pageCount > 0,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(PanelMargin),
+                ) {
+                    TogetherOverlay(room, state.chapters, state.chapterId, onOpen = openTogether)
+                }
             }
 
             AnimatedVisibility(
@@ -409,11 +497,22 @@ fun ReaderScreen(albumId: String, chapterId: String, onBack: () -> Unit) {
             title = stringResource(R.string.reader_chapters),
         ) {
             ChapterList(
-                chapters = state.chapters,
-                currentId = state.chapterId,
-                onPick = { chapter -> close { openChapter(chapter) } },
+                titles = state.chapters.map { chapterLabel(it) },
+                selected = state.chapters.indexOfFirst { it.id == state.chapterId },
+                onPick = { index -> close { openChapter(state.chapters[index]) } },
             )
         }
+    }
+    if (showTogether) {
+        val openBook = rememberOpenRoomBook()
+        val spot by viewModel.spot.collectAsStateWithLifecycle()
+        TogetherSheet(
+            onDismiss = { showTogether = false },
+            book = RoomBook(albumId, state.title, state.chapterId),
+            spot = spot?.takeIf { it.chapterId == state.chapterId } ?: ReadingSpot(state.chapterId, 0),
+            chapters = state.chapters,
+            onOpen = { book, at -> if (book.albumId == albumId) at?.let(together::jumpTo) else openBook(book, at) },
+        )
     }
     if (showSettings) {
         ManagedBottomSheet(
@@ -427,9 +526,9 @@ fun ReaderScreen(albumId: String, chapterId: String, onBack: () -> Unit) {
 
 /** Scrolls [list] down at [speed] until its end; a touch pauses the scrolling for a moment. */
 @Composable
-private fun AutoScrollEffect(list: LazyListState, speed: Int, onEnd: () -> Unit) {
+internal fun AutoScrollEffect(list: LazyListState, speed: Int, factor: Float = 1f, onEnd: () -> Unit) {
     val density = LocalDensity.current
-    val pixelsPerSecond = with(density) { autoScrollDpPerSecond(speed).dp.toPx() }
+    val pixelsPerSecond = with(density) { autoScrollDpPerSecond(speed).dp.toPx() } * factor
     val end by rememberUpdatedState(onEnd)
     LaunchedEffect(list, pixelsPerSecond) {
         while (isActive) {
@@ -560,13 +659,14 @@ private fun LoadingPage(page: ReaderPage) {
 private const val AutoResumeDelayMillis = 1_500L
 
 @Composable
-private fun ReaderTopPanel(
+internal fun ReaderTopPanel(
     panel: PanelBackdrop,
     title: String,
-    chapter: ComicChapter?,
+    chapter: String?,
     hasChapters: Boolean,
     onBack: () -> Unit,
     onChapters: () -> Unit,
+    actions: @Composable () -> Unit = {},
 ) {
     FloatingPanel(
         backdrop = panel,
@@ -591,7 +691,7 @@ private fun ReaderTopPanel(
                 )
                 if (chapter != null) {
                     Text(
-                        text = chapterLabel(chapter),
+                        text = chapter,
                         style = ZeroTheme.typography.caption,
                         color = ZeroTheme.colors.contentMuted,
                         maxLines = 1,
@@ -599,6 +699,7 @@ private fun ReaderTopPanel(
                     )
                 }
             }
+            actions()
             if (hasChapters) {
                 IconButton(onClick = onChapters) {
                     Icon(
@@ -613,7 +714,7 @@ private fun ReaderTopPanel(
 }
 
 @Composable
-private fun ReaderBottomPanel(
+internal fun ReaderBottomPanel(
     panel: PanelBackdrop,
     page: Int,
     pageCount: Int,
@@ -628,6 +729,7 @@ private fun ReaderBottomPanel(
     onChapters: () -> Unit,
     onAuto: () -> Unit,
     onSettings: () -> Unit,
+    track: @Composable () -> Unit = {},
 ) {
     FloatingPanel(
         backdrop = panel,
@@ -638,6 +740,7 @@ private fun ReaderBottomPanel(
             .padding(horizontal = PanelMargin, vertical = PanelMargin),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            track()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PageNumber(if (pageCount > 0) page + 1 else 0)
                 PageSlider(
@@ -750,26 +853,26 @@ private fun ReaderAction(icon: ImageVector, label: String, enabled: Boolean, onC
 }
 
 @Composable
-private fun ChapterList(chapters: List<ComicChapter>, currentId: String, onPick: (ComicChapter) -> Unit) {
-    val currentIndex = chapters.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+internal fun ChapterList(titles: List<String>, selected: Int, onPick: (Int) -> Unit) {
+    val currentIndex = selected.coerceAtLeast(0)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (currentIndex - 2).coerceAtLeast(0))
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
     ) {
-        itemsIndexed(chapters, key = { _, chapter -> chapter.id }) { index, chapter ->
-            val current = chapter.id == currentId
+        itemsIndexed(titles) { index, title ->
+            val current = index == selected
             CardSlice(
-                position = SlicePosition.of(index, chapters.size),
+                position = SlicePosition.of(index, titles.size),
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { onPick(chapter) },
+                onClick = { onPick(index) },
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = chapterLabel(chapter),
+                        text = title,
                         color = if (current) ZeroTheme.colors.accent else ZeroTheme.colors.content,
                         fontWeight = if (current) FontWeight.SemiBold else null,
                         maxLines = 1,
@@ -792,7 +895,6 @@ private fun ChapterList(chapters: List<ComicChapter>, currentId: String, onPick:
 
 @Composable
 private fun ReaderSettings(prefs: ReaderPrefs, onChange: (ReaderPrefs) -> Unit) {
-    var brightness by remember(prefs.brightness) { mutableStateOf(prefs.brightness) }
     var speed by remember(prefs.autoScrollSpeed) { mutableStateOf(prefs.autoScrollSpeed.toFloat()) }
     var seconds by remember(prefs.autoTurnSeconds) { mutableStateOf(prefs.autoTurnSeconds.toFloat()) }
     Column(
@@ -889,44 +991,51 @@ private fun ReaderSettings(prefs: ReaderPrefs, onChange: (ReaderPrefs) -> Unit) 
                 )
             }
         }
-        ListSection(title = stringResource(R.string.reader_group_screen)) {
-            SwitchPreference(
-                title = stringResource(R.string.reader_brightness_system),
-                checked = prefs.followSystemBrightness,
-                onCheckedChange = { onChange(prefs.copy(followSystemBrightness = it)) },
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = MiuixIcons.Symbol.DisplayBrightness.vector(),
-                    contentDescription = stringResource(R.string.reader_brightness),
-                    tint = ZeroTheme.colors.contentMuted,
-                    modifier = Modifier.size(22.dp),
-                )
-                Slider(
-                    value = brightness,
-                    onValueChange = {
-                        brightness = it
-                        if (!prefs.followSystemBrightness) onChange(prefs.copy(brightness = it))
-                    },
-                    onValueChangeFinished = { onChange(prefs.copy(brightness = brightness, followSystemBrightness = false)) },
-                    valueRange = MinBrightness..1f,
-                    modifier = Modifier.weight(1f).padding(start = 12.dp),
-                )
-            }
-            SwitchPreference(
-                title = stringResource(R.string.reader_keep_screen_on),
-                checked = prefs.keepScreenOn,
-                onCheckedChange = { onChange(prefs.copy(keepScreenOn = it)) },
-            )
-        }
+        ScreenSettings(prefs, onChange)
     }
 }
 
+/** Brightness and screen-on options. */
 @Composable
-private fun SettingSlider(
+internal fun ScreenSettings(prefs: ReaderPrefs, onChange: (ReaderPrefs) -> Unit) {
+    var brightness by remember(prefs.brightness) { mutableStateOf(prefs.brightness) }
+    ListSection(title = stringResource(R.string.reader_group_screen)) {
+        SwitchPreference(
+            title = stringResource(R.string.reader_brightness_system),
+            checked = prefs.followSystemBrightness,
+            onCheckedChange = { onChange(prefs.copy(followSystemBrightness = it)) },
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = MiuixIcons.Symbol.DisplayBrightness.vector(),
+                contentDescription = stringResource(R.string.reader_brightness),
+                tint = ZeroTheme.colors.contentMuted,
+                modifier = Modifier.size(22.dp),
+            )
+            Slider(
+                value = brightness,
+                onValueChange = {
+                    brightness = it
+                    if (!prefs.followSystemBrightness) onChange(prefs.copy(brightness = it))
+                },
+                onValueChangeFinished = { onChange(prefs.copy(brightness = brightness, followSystemBrightness = false)) },
+                valueRange = MinBrightness..1f,
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
+            )
+        }
+        SwitchPreference(
+            title = stringResource(R.string.reader_keep_screen_on),
+            checked = prefs.keepScreenOn,
+            onCheckedChange = { onChange(prefs.copy(keepScreenOn = it)) },
+        )
+        }
+}
+
+@Composable
+internal fun SettingSlider(
     label: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
@@ -1007,7 +1116,7 @@ private fun ChapterEnd(next: ComicChapter?, onNext: (ComicChapter) -> Unit, onBa
 
 /** Applies the reader brightness to the window while composed. */
 @Composable
-private fun WindowBrightness(prefs: ReaderPrefs) {
+internal fun WindowBrightness(prefs: ReaderPrefs) {
     val window = LocalActivity.current?.window ?: return
     val value = if (prefs.followSystemBrightness) {
         WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -1026,7 +1135,7 @@ private fun WindowBrightness(prefs: ReaderPrefs) {
 
 /** Hides the system bars while [hideBars] is true; keeps the screen on while [keepScreenOn] is true. */
 @Composable
-private fun ImmersiveMode(hideBars: Boolean, keepScreenOn: Boolean) {
+internal fun ImmersiveMode(hideBars: Boolean, keepScreenOn: Boolean, lightBackground: Boolean = false) {
     val window = LocalActivity.current?.window ?: return
     val view = LocalView.current
     val controller = remember(window, view) { WindowCompat.getInsetsController(window, view) }
@@ -1043,11 +1152,11 @@ private fun ImmersiveMode(hideBars: Boolean, keepScreenOn: Boolean) {
         view.keepScreenOn = keepScreenOn
         onDispose { view.keepScreenOn = false }
     }
-    DisposableEffect(Unit) {
+    DisposableEffect(lightBackground) {
         val lightStatus = controller.isAppearanceLightStatusBars
         val lightNavigation = controller.isAppearanceLightNavigationBars
-        controller.isAppearanceLightStatusBars = false
-        controller.isAppearanceLightNavigationBars = false
+        controller.isAppearanceLightStatusBars = lightBackground
+        controller.isAppearanceLightNavigationBars = lightBackground
         onDispose {
             controller.show(WindowInsetsCompat.Type.systemBars())
             controller.isAppearanceLightStatusBars = lightStatus

@@ -153,6 +153,45 @@ fun DetailSkeleton(contentPadding: PaddingValues) {
     }
 }
 
+/** Placeholder rows for the first page of a list with a cover per row. */
+@Composable
+fun MediaListSkeleton(count: Int = 6, cover: Boolean = true) {
+    SkeletonScope {
+        Column(Modifier.fillMaxWidth()) {
+            repeat(count) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(ZeroTheme.colors.card)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (cover) Box(Modifier.width(72.dp).aspectRatio(3f / 4f).skeleton(RoundedCornerShape(10.dp)))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.fillMaxWidth(0.9f).height(14.dp).skeleton())
+                        Box(Modifier.fillMaxWidth(0.5f).height(12.dp).skeleton())
+                        Box(Modifier.fillMaxWidth(0.35f).height(10.dp).skeleton())
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Placeholder card for a block of tags. */
+@Composable
+fun TagCardSkeleton() {
+    SkeletonScope {
+        SkeletonCard {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(4) { Box(Modifier.width(60.dp).height(30.dp).skeleton(RoundedCornerShape(12.dp))) }
+            }
+        }
+    }
+}
+
 /** Skeleton rows below a header that is already known. */
 @Composable
 fun DetailBodySkeleton() {

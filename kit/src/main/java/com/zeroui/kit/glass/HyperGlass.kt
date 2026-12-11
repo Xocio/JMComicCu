@@ -1,5 +1,7 @@
 package com.zeroui.kit.glass
 
+import com.kyant.backdrop.Backdrop
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,27 +45,54 @@ internal val LocalOverlayBackdrop = staticCompositionLocalOf<BlurBackdrop?> { nu
 /** True inside a HyperOS 4 glass dialog or sheet. */
 internal val LocalGlassWindow = staticCompositionLocalOf { false }
 
+/** Recording of the screen behind Liquid Glass overlay windows; null when Liquid Glass is off. */
+internal val LocalOverlayLiquid = staticCompositionLocalOf<LiquidBackdrop?> { null }
+
+/** What Liquid Glass popups sample. */
+internal class PopupSource(val backdrop: Backdrop)
+
+/** What Liquid Glass popups sample: the screen, plus the content of the window they open from. */
+internal val LocalPopupBackdrop = staticCompositionLocalOf<PopupSource?> { null }
+
+/** True inside a Liquid Glass dialog or sheet. */
+internal val LocalLiquidWindow = staticCompositionLocalOf { false }
+
+/** Page content under a Liquid Glass top bar, sampled by the glass placed in the bar. */
+internal val LocalHeaderLayer = staticCompositionLocalOf<LiquidBackdrop?> { null }
+
+/** True inside the button groups of a Liquid Glass top bar. */
+internal val LocalLiquidHeader = staticCompositionLocalOf { false }
+
 /** True inside the button slots of a HyperOS 4 glass top bar. */
 internal val LocalGlassHeader = staticCompositionLocalOf { false }
 
 /**
  * Root that hosts overlay dialogs, sheets and menus above [content].
- * With the HyperOS 4 glass it also records [content] for the glass windows.
+ * With the HyperOS 4 glass or Liquid Glass it also records [content] for the glass windows.
  */
 @Composable
 fun OverlayHost(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val backdrop = rememberHyperBackdrop()
-    MiuixScaffold(
-        modifier = modifier,
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets(0),
-    ) {
-        CompositionLocalProvider(
-            LocalOverlayHost provides true,
-            LocalOverlayBackdrop provides backdrop,
+    val liquid = rememberLiquidBackdrop()
+    val page = ZeroTheme.colors.page
+    val popups = remember { LiquidPopups() }
+    Box(modifier) {
+        MiuixScaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0),
         ) {
-            Box(Modifier.fillMaxSize().blurSource(backdrop)) { content() }
+            CompositionLocalProvider(
+                LocalOverlayHost provides true,
+                LocalOverlayBackdrop provides backdrop,
+                LocalOverlayLiquid provides liquid,
+                LocalPopupBackdrop provides liquid?.let { PopupSource(it.layer) },
+                LocalLiquidPopups provides popups,
+            ) {
+                val recorded = if (liquid == null) Modifier else Modifier.liquidSource(liquid).background(page)
+                Box(Modifier.fillMaxSize().blurSource(backdrop).then(recorded)) { content() }
+            }
         }
+        LiquidPopupLayer(popups)
     }
 }
 

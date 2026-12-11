@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zeroui.kit.glass.LiquidSegmentedRow
 import com.zeroui.kit.glass.isHyperGlass
+import com.zeroui.kit.glass.isLiquidEnabled
 import com.zeroui.kit.theme.ZeroTheme
 import com.zeroui.kit.theme.isMaterial
 import top.yukonga.miuix.kmp.basic.SmallTitleDefaults
@@ -124,7 +126,52 @@ fun TabRow(
     }
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    if (isLiquidEnabled() && tabs.size in 2..LiquidSegmentMaxTabs) {
+        BoxWithConstraints(modifier = modifier.fillMaxWidth().padding(contentPadding)) {
+            val style = ZeroTheme.typography.label
+            val slot = with(density) { (maxWidth / tabs.size - 20.dp).toPx() }
+            val fits = remember(tabs, slot, style) {
+                tabs.all { measurer.measure(it, style, maxLines = 1).size.width <= slot }
+            }
+            if (fits) {
+                LiquidSegmentedRow(tabs, selectedTabIndex, onTabSelected)
+            } else {
+                MiuixTabs(tabs, selectedTabIndex, onTabSelected, Modifier, PaddingValues())
+            }
+        }
+        return
+    }
     if (!isMaterial()) {
+        MiuixTabs(tabs, selectedTabIndex, onTabSelected, modifier, contentPadding)
+        return
+    }
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        val direction = LocalLayoutDirection.current
+        val inner = maxWidth - contentPadding.calculateStartPadding(direction) - contentPadding.calculateEndPadding(direction)
+        val slot = inner / tabs.size.coerceAtLeast(1) - SegmentPadding
+        val fits = tabs.size <= SegmentedMaxTabs && remember(tabs, style, slot, density) {
+            with(density) { tabs.all { measurer.measure(it, style, maxLines = 1).size.width.toDp() <= slot } }
+        }
+        MaterialTabs(tabs, selectedTabIndex, onTabSelected, contentPadding, fits)
+    }
+}
+
+/** Largest tab count shown as a Liquid Glass segmented control. */
+private const val LiquidSegmentMaxTabs = 5
+
+/** Miuix tabs, scrolling when they do not fit. */
+@Composable
+private fun MiuixTabs(
+    tabs: List<String>,
+    selectedTabIndex: Int,
+    onTabSelected: (Int) -> Unit,
+    modifier: Modifier,
+    contentPadding: PaddingValues,
+) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    run {
         val style = TextStyle(fontSize = MiuixTabTextSize, fontWeight = FontWeight.Bold)
         val widest = remember(tabs, style, density) {
             with(density) { (tabs.maxOfOrNull { measurer.measure(it, style, maxLines = 1).size.width } ?: 0).toDp() }
@@ -149,16 +196,19 @@ fun TabRow(
                 MiuixScrollingTabs(tabs, selectedTabIndex, onTabSelected, tabWidth, contentPadding)
             }
         }
-        return
     }
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        val direction = LocalLayoutDirection.current
-        val inner = maxWidth - contentPadding.calculateStartPadding(direction) - contentPadding.calculateEndPadding(direction)
-        val slot = inner / tabs.size.coerceAtLeast(1) - SegmentPadding
-        val fits = tabs.size <= SegmentedMaxTabs && remember(tabs, style, slot, density) {
-            with(density) { tabs.all { measurer.measure(it, style, maxLines = 1).size.width.toDp() <= slot } }
-        }
+}
+
+/** Material segmented buttons when [fits], filter chips in a scrolling row otherwise. */
+@Composable
+private fun MaterialTabs(
+    tabs: List<String>,
+    selectedTabIndex: Int,
+    onTabSelected: (Int) -> Unit,
+    contentPadding: PaddingValues,
+    fits: Boolean,
+) {
+    run {
         if (fits) {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(contentPadding)) {
                 tabs.forEachIndexed { index, label ->

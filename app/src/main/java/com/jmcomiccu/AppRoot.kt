@@ -67,7 +67,6 @@ import com.jmcomiccu.feature.explore.CreatorAuthorScreen
 import com.jmcomiccu.feature.explore.CreatorWorkScreen
 import com.jmcomiccu.feature.explore.CreatorsScreen
 import com.jmcomiccu.feature.explore.InterestsScreen
-import com.jmcomiccu.feature.explore.NovelReaderScreen
 import com.jmcomiccu.feature.explore.NovelScreen
 import com.jmcomiccu.feature.explore.NovelsScreen
 import com.jmcomiccu.feature.explore.TagBlockScreen
@@ -82,6 +81,20 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.nav.core.NavController
 import top.yukonga.miuix.kmp.nav.core.rememberNavController
 import kotlinx.coroutines.launch
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.jmcomiccu.feature.account.appAccount
+import com.jmcomiccu.feature.reader.NovelReaderScreen
+import com.jmcomiccu.feature.together.ClipboardInviteEffect
+import com.jmcomiccu.feature.together.TogetherScreen
+import com.jmcomiccu.feature.together.TogetherSheet
+import com.jmcomiccu.feature.together.rememberOpenRoomBook
+import com.jmcomiccu.feature.together.roomEndText
 
 /** First-launch stages before the main navigation graph. */
 private enum class RootStage { Agreement, Setup, App }
@@ -120,12 +133,38 @@ private fun AppNavGraph(pageTransition: PageTransition) {
         bookshelf.onForeground()
         onStopOrDispose {}
     }
+    val together = container.together
+    val context = LocalContext.current
+    LifecycleStartEffect(together) {
+        together.onForeground()
+        onStopOrDispose { together.onBackground() }
+    }
+    val username = appAccount()?.username
+    LaunchedEffect(together, username) {
+        if (username != null) together.setName(username)
+    }
+    LaunchedEffect(together) {
+        together.ends.collect { Toast.makeText(context, roomEndText(it), Toast.LENGTH_LONG).show() }
+    }
     val hero = remember { CoverHero() }
     val navigate: (AppRoute) -> Unit = remember(controller) { { route -> controller.pushUnique(route) } }
     CompositionLocalProvider(LocalCoverHero provides hero, LocalNavigate provides navigate) {
         Box(Modifier.fillMaxSize()) {
             AppPages(controller, pageTransition)
             CoverHeroOverlay(hero)
+            var invite by rememberSaveable { mutableStateOf<String?>(null) }
+            ClipboardInviteEffect { invite = it }
+            invite?.let { code ->
+                val openBook = rememberOpenRoomBook()
+                TogetherSheet(
+                    onDismiss = { invite = null },
+                    invite = code,
+                    onOpen = { book, spot ->
+                        val reading = (controller.backStack.lastOrNull() as? AppRoute.Reader)?.albumId == book.albumId
+                        if (reading) spot?.let(together::jumpTo) else openBook(book, spot)
+                    },
+                )
+            }
         }
     }
 }
@@ -219,6 +258,18 @@ private fun AppPages(controller: NavController, pageTransition: PageTransition) 
         }
         page<AppRoute.Reader>(controller) { route ->
             ReaderScreen(albumId = route.albumId, chapterId = route.chapterId, onBack = { controller.pop() })
+        }
+        page<AppRoute.Together>(controller) {
+            val together = appContainer().together
+            val openBook = rememberOpenRoomBook()
+            TogetherScreen(
+                onBack = { controller.pop() },
+                onOpen = { book, spot ->
+                    controller.pop()
+                    val reading = (controller.backStack.lastOrNull() as? AppRoute.Reader)?.albumId == book.albumId
+                    if (reading) spot?.let(together::jumpTo) else openBook(book, spot)
+                },
+            )
         }
         page<AppRoute.Favorites>(controller) {
             FavoritesScreen(onBack = { controller.pop() }, onNavigate = { controller.pushUnique(it) })

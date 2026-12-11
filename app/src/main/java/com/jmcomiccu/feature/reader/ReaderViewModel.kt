@@ -16,6 +16,7 @@ import com.jmcomiccu.data.download.OfflineLibrary
 import com.jmcomiccu.data.stats.AlbumRef
 import com.jmcomiccu.data.stats.ReadingClock
 import com.jmcomiccu.data.stats.ReadingTimeRepository
+import com.jmcomiccu.data.together.ReadingSpot
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -45,9 +46,6 @@ data class ReaderUiState(
     val next: ComicChapter? get() = chapterIndex.takeIf { it >= 0 }?.let { chapters.getOrNull(it + 1) }
 }
 
-/** Visible page of a chapter. */
-private data class PagePosition(val chapterId: String, val page: Int)
-
 /** Album fields used by the reader and the history. */
 private data class AlbumInfo(
     val title: String,
@@ -72,10 +70,10 @@ class ReaderViewModel(
     private val readingClock: ReadingClock = ReadingClock(),
 ) : ViewModel() {
     private val state = MutableStateFlow(ReaderUiState(chapterId = chapterId))
-    private val position = MutableStateFlow<PagePosition?>(
+    private val position = MutableStateFlow<ReadingSpot?>(
         history.progress(albumId)
             ?.takeIf { it.chapterId == chapterId }
-            ?.let { PagePosition(chapterId, it.page) },
+            ?.let { ReadingSpot(chapterId, it.page) },
     )
     private var album: AlbumInfo? = null
     private var pagesJob: Job? = null
@@ -87,6 +85,9 @@ class ReaderViewModel(
     private var reportedEngagement = 0.0
 
     val uiState: StateFlow<ReaderUiState> = state.asStateFlow()
+
+    /** Visible page; null until one has been shown. */
+    val spot: StateFlow<ReadingSpot?> = position.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -120,7 +121,7 @@ class ReaderViewModel(
             pendingPages++
             readingClock.activity()
         }
-        position.value = PagePosition(chapterId, page)
+        position.value = ReadingSpot(chapterId, page)
     }
 
     /** Starts counting reading time while the reader is on screen. */
@@ -139,8 +140,15 @@ class ReaderViewModel(
     fun openChapter(chapterId: String) {
         if (chapterId == state.value.chapterId) return
         state.update { it.copy(chapterId = chapterId, pages = emptyList(), loading = true, error = null) }
-        position.value = PagePosition(chapterId, 0)
+        position.value = ReadingSpot(chapterId, 0)
         loadPages(chapterId)
+    }
+
+    /** Switches to the chapter of [spot] and shows its page first. */
+    fun openAt(spot: ReadingSpot) {
+        if (spot.chapterId == state.value.chapterId) return
+        openChapter(spot.chapterId)
+        position.value = spot
     }
 
     /** Loads the current chapter again after an error. */
@@ -186,7 +194,7 @@ class ReaderViewModel(
         reportedEngagement = target
     }
 
-    private fun save(at: PagePosition) {
+    private fun save(at: ReadingSpot) {
         val album = album ?: return
         val chapters = album.chapters
         val chapter = chapters.firstOrNull { it.id == at.chapterId }

@@ -1,17 +1,12 @@
 package com.jmcomiccu.feature.community
 
-import com.jmcomiccu.feature.comic.DelayedLoading
+import com.jmcomiccu.feature.comic.ListLoading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -41,7 +36,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -59,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -73,6 +66,7 @@ import com.jmcomiccu.comic.MemberSource
 import com.jmcomiccu.comic.Outcome
 import com.jmcomiccu.core.appViewModel
 import com.jmcomiccu.core.vector
+import com.jmcomiccu.feature.comic.CommentField
 import com.jmcomiccu.feature.account.LoginDialog
 import com.jmcomiccu.feature.account.appAccount
 import com.jmcomiccu.feature.comic.StateMessage
@@ -81,10 +75,8 @@ import com.jmcomiccu.feature.explore.TextEdge
 import com.zeroui.kit.components.Card
 import com.zeroui.kit.components.ConfirmDialog
 import com.zeroui.kit.components.Icon
-import com.zeroui.kit.components.IconButton
 import com.zeroui.kit.components.LoadingIndicator
 import com.zeroui.kit.components.Text
-import com.zeroui.kit.components.TextField
 import com.zeroui.kit.components.ZeroPageFrame
 import com.zeroui.kit.theme.ZeroTheme
 import kotlinx.coroutines.Job
@@ -292,30 +284,25 @@ fun CommentsScreen(albumId: String, title: String, onBack: () -> Unit, compose: 
                     }
                 }
                 items(state.comments, key = { it.id }) { comment ->
-                    CommentCard(
-                        comment = comment,
-                        onReply = {
-                            replyTo = comment
-                            if (account != null) inputFocus.requestFocus() else showLogin = true
-                        },
-                        onLongPress = if (account != null && comment.username == account.username) ({ deleting = comment }) else null,
-                    )
+                    Box(Modifier.animateItem()) {
+                        CommentCard(
+                            comment = comment,
+                            onReply = {
+                                replyTo = comment
+                                if (account != null) inputFocus.requestFocus() else showLogin = true
+                            },
+                            onLongPress = if (account != null && comment.username == account.username) ({ deleting = comment }) else null,
+                        )
+                    }
                 }
                 item(key = "footer") {
                     when {
                         state.error != null -> StateMessage(errorText(state.error), onRetry = viewModel::retry)
-                        state.loading && state.comments.isEmpty() -> DelayedLoading()
+                        state.loading && state.comments.isEmpty() -> ListLoading(cover = false)
                         state.loading -> Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
                             LoadingIndicator()
                         }
                         state.endReached && state.comments.isEmpty() -> StateMessage(stringResource(R.string.comments_empty))
-                        state.endReached -> Text(
-                            text = stringResource(R.string.list_end),
-                            style = ZeroTheme.typography.caption,
-                            color = ZeroTheme.colors.contentMuted,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
-                        )
                     }
                 }
             }
@@ -363,15 +350,13 @@ private fun InputBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.card)
-            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom)),
     ) {
         if (signedIn && replyTo != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .padding(bottom = 8.dp)
+                    .padding(start = 12.dp, end = 12.dp, top = 4.dp)
                     .clip(PillShape)
                     .background(colors.accent.copy(alpha = 0.1f))
                     .clickable(onClick = onCancelReply)
@@ -393,53 +378,16 @@ private fun InputBar(
                 )
             }
         }
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val fieldModifier = Modifier
-                .weight(1f)
-                .heightIn(min = InputHeight)
-                .clip(InputShape)
-                .background(colors.content.copy(alpha = 0.06f))
-            if (!signedIn) {
-                Box(fieldModifier.clickable(onClick = onSignIn).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-                    Text(text = stringResource(R.string.comments_login), style = ZeroTheme.typography.body, color = colors.contentMuted)
-                }
-                return@Row
-            }
-            BasicTextField(
-                state = input,
-                modifier = fieldModifier.focusRequester(focus),
-                textStyle = ZeroTheme.typography.body.copy(color = colors.content),
-                cursorBrush = SolidColor(colors.accent),
-                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
-                decorator = TextFieldDecorator { inner ->
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
-                        if (input.text.isEmpty()) {
-                            Text(text = placeholder, style = ZeroTheme.typography.body, color = colors.contentMuted, maxLines = 1)
-                        }
-                        inner()
-                    }
-                },
-            )
-            Box(
-                modifier = Modifier
-                    .size(InputHeight)
-                    .clip(CircleShape)
-                    .background(if (canSend) colors.accent else colors.content.copy(alpha = 0.08f))
-                    .clickable(enabled = canSend && !sending, onClick = onSend),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (sending) {
-                    LoadingIndicator(modifier = Modifier.size(20.dp))
-                } else {
-                    Icon(
-                        imageVector = MiuixIcons.Symbol.Send.vector(),
-                        contentDescription = stringResource(R.string.comments_send),
-                        tint = if (canSend) colors.onAccent else colors.contentMuted,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
+        CommentField(
+            state = input,
+            placeholder = if (signedIn) placeholder else stringResource(R.string.comments_login),
+            canSend = canSend,
+            onSend = onSend,
+            modifier = Modifier.fillMaxWidth(),
+            sending = sending,
+            focus = focus,
+            onSignIn = onSignIn.takeUnless { signedIn },
+        )
     }
 }
 

@@ -1,6 +1,6 @@
 package com.jmcomiccu.feature.explore
 
-import com.jmcomiccu.feature.comic.DelayedLoading
+import com.jmcomiccu.feature.comic.ListLoading
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
@@ -127,15 +127,29 @@ fun TrackingScreen(onBack: () -> Unit, onNavigate: (AppRoute) -> Unit) {
         ListLoadMoreEffect(listState, viewModel::loadMore)
         val member = appContainer().member
         LazyColumn(state = listState, contentPadding = listPadding(padding)) {
-            item(key = "hint") {
-                Text(
-                    text = stringResource(R.string.tracking_hint),
-                    style = ZeroTheme.typography.caption,
-                    color = ZeroTheme.colors.contentMuted,
-                    modifier = Modifier.padding(horizontal = TextEdge, vertical = 4.dp),
-                )
+            if (list.items.isNotEmpty()) {
+                item(key = "hint") {
+                    Text(
+                        text = stringResource(R.string.tracking_hint),
+                        style = ZeroTheme.typography.caption,
+                        color = ZeroTheme.colors.contentMuted,
+                        modifier = Modifier.padding(horizontal = TextEdge, vertical = 4.dp),
+                    )
+                }
             }
-            pagedItems(list, key = { it.card.id }, onRetry = viewModel::retry) { item ->
+            pagedItems(
+                list,
+                key = { it.card.id },
+                onRetry = viewModel::retry,
+                empty = {
+                    StateMessage(
+                        message = stringResource(R.string.tracking_empty),
+                        hint = stringResource(R.string.tracking_empty_hint),
+                        actionText = stringResource(R.string.tracking_browse),
+                        onAction = { onNavigate(AppRoute.Latest) },
+                    )
+                },
+            ) { item ->
                 MediaRow(
                     title = item.card.title,
                     imageUrl = item.card.coverUrl,
@@ -518,7 +532,7 @@ fun CheckInHistoryScreen(onBack: () -> Unit) {
                 )
             }
             when (val state = events) {
-                Loadable.Loading -> item(key = "loading") { DelayedLoading() }
+                Loadable.Loading -> item(key = "loading") { ListLoading() }
                 is Loadable.Failed -> item(key = "error") { StateMessage(errorText(state.message), onRetry = viewModel::reload) }
                 is Loadable.Ready -> {
                     if (state.value.isEmpty()) {

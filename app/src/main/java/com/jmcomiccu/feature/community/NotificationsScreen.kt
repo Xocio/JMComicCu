@@ -1,6 +1,6 @@
 package com.jmcomiccu.feature.community
 
-import com.jmcomiccu.feature.comic.DelayedLoading
+import com.jmcomiccu.feature.comic.ListLoading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -174,6 +174,7 @@ fun NotificationsScreen(onBack: () -> Unit, onNavigate: (AppRoute) -> Unit) {
             ) {
                 items(state.items, key = { it.id }) { item ->
                     NotificationCard(
+                        modifier = Modifier.animateItem(),
                         item = item,
                         onClick = {
                             viewModel.markRead(item)
@@ -184,18 +185,11 @@ fun NotificationsScreen(onBack: () -> Unit, onNavigate: (AppRoute) -> Unit) {
                 item(key = "footer") {
                     when {
                         state.error != null -> StateMessage(errorText(state.error), onRetry = viewModel::retry)
-                        state.loading && state.items.isEmpty() -> DelayedLoading()
+                        state.loading && state.items.isEmpty() -> ListLoading(cover = false)
                         state.loading -> Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
                             LoadingIndicator()
                         }
                         state.endReached && state.items.isEmpty() -> StateMessage(stringResource(R.string.notifications_empty))
-                        state.endReached -> Text(
-                            text = stringResource(R.string.list_end),
-                            style = ZeroTheme.typography.caption,
-                            color = ZeroTheme.colors.contentMuted,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
-                        )
                     }
                 }
             }
@@ -204,9 +198,9 @@ fun NotificationsScreen(onBack: () -> Unit, onNavigate: (AppRoute) -> Unit) {
 }
 
 @Composable
-private fun NotificationCard(item: SiteNotification, onClick: () -> Unit) {
+private fun NotificationCard(item: SiteNotification, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
         contentPadding = PaddingValues(12.dp),
         onClick = onClick,
     ) {

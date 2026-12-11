@@ -1,7 +1,7 @@
 package com.jmcomiccu.feature.category
 
 import androidx.compose.ui.layout.layout
-import com.jmcomiccu.feature.comic.DelayedLoading
+import com.jmcomiccu.feature.comic.ListLoading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -618,7 +618,7 @@ fun WeekScreen(onBack: () -> Unit, onNavigate: (AppRoute) -> Unit) {
     if (current == null) {
         ZeroPageFrame(title = stringResource(R.string.week_title), onBack = onBack) { padding ->
             Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-                if (error != null) StateMessage(errorText(error), onRetry = viewModel::loadMenu) else DelayedLoading(Modifier.fillMaxSize())
+                if (error != null) StateMessage(errorText(error), onRetry = viewModel::loadMenu) else ListLoading(Modifier.fillMaxSize())
             }
         }
         return
@@ -668,7 +668,7 @@ fun FeaturedScreen(onBack: () -> Unit, onNavigate: (AppRoute) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     ZeroPageFrame(title = stringResource(R.string.featured_title), onBack = onBack) { padding ->
         when {
-            state.sections.isEmpty() && state.loading -> DelayedLoading(Modifier.fillMaxSize().padding(padding))
+            state.sections.isEmpty() && state.loading -> ListLoading(Modifier.fillMaxSize().padding(padding))
             state.sections.isEmpty() -> Box(Modifier.padding(top = padding.calculateTopPadding())) {
                 StateMessage(errorText(state.error), onRetry = viewModel::load)
             }

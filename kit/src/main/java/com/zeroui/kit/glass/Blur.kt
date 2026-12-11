@@ -17,6 +17,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayer
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -65,7 +68,8 @@ fun rememberBlurBackdrop(): BlurBackdrop? {
 /** Sampling layer for the top bar blur and the HyperOS 4 glass; null when both are off or not available. */
 @Composable
 fun rememberTopBarBackdrop(): BlurBackdrop? {
-    if (!(LocalTopBarBlur.current || isHyperGlass()) || !shaderUsable() || isMaterial()) return null
+    val liquid = isLiquidEnabled()
+    if (!(LocalTopBarBlur.current || isHyperGlass() || liquid) || !shaderUsable() || isMaterial()) return null
     val base = MiuixTheme.colorScheme.surface
     val page = LocalPageBackground.current
     val layer = rememberLayerBackdrop {
@@ -75,7 +79,19 @@ fun rememberTopBarBackdrop(): BlurBackdrop? {
         page?.let { drawPageBackground(it, base) }
         drawContent()
     }
-    return remember(layer) { BlurBackdrop(layer) }
+    val header = if (liquid) {
+        val draw: ContentDrawScope.() -> Unit = remember(base, page) {
+            {
+                drawRect(base)
+                page?.let { drawPageBackground(it, base) }
+                drawContent()
+            }
+        }
+        rememberLiquidLayer(onDraw = draw)
+    } else {
+        null
+    }
+    return remember(layer, header) { BlurBackdrop(layer, header) }
 }
 
 /** Transparent with a sampling layer, unspecified without one. */
@@ -83,8 +99,11 @@ fun topBarColor(backdrop: BlurBackdrop?): Color =
     if (backdrop != null) Color.Transparent else Color.Unspecified
 
 /** Records this content into [backdrop]; returns the receiver when it is null. */
-fun Modifier.topBarBlurSource(backdrop: BlurBackdrop?): Modifier =
-    if (backdrop == null) this else layerBackdrop(backdrop.layer)
+fun Modifier.topBarBlurSource(backdrop: BlurBackdrop?): Modifier = when {
+    backdrop == null -> this
+    backdrop.liquid == null -> layerBackdrop(backdrop.layer)
+    else -> layerBackdrop(backdrop.layer).liquidLayer(backdrop.liquid)
+}
 
 /** Records this content into [backdrop]; returns the receiver when it is null. */
 fun Modifier.blurSource(backdrop: BlurBackdrop?): Modifier =

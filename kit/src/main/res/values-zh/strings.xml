@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="clear">清除</string>
     <string name="back">返回</string>
     <string name="color_spec_2021">2021 规范</string>
     <string name="color_spec_2025">2025 规范</string>

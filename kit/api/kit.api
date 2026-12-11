@@ -44,9 +44,9 @@ public final class com.zeroui.kit.components.ConfirmRequest {
 public final class com.zeroui.kit.components.DialogKt {
   public static final androidx.compose.runtime.ProvidableCompositionLocal<java.lang.Boolean> getLocalMiuixWindow();
   public static final void WindowDialog(boolean, androidx.compose.ui.Modifier, java.lang.String, java.lang.String, kotlin.jvm.functions.Function0<kotlin.Unit>, kotlin.jvm.functions.Function0<kotlin.Unit>, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, androidx.compose.runtime.Composer, int, int);
-  public static final void WindowBottomSheet(boolean, androidx.compose.ui.Modifier, java.lang.String, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, kotlin.jvm.functions.Function0<kotlin.Unit>, kotlin.jvm.functions.Function0<kotlin.Unit>, boolean, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, androidx.compose.runtime.Composer, int, int);
+  public static final void WindowBottomSheet(boolean, androidx.compose.ui.Modifier, java.lang.String, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, kotlin.jvm.functions.Function0<kotlin.Unit>, kotlin.jvm.functions.Function0<kotlin.Unit>, boolean, boolean, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, androidx.compose.runtime.Composer, int, int);
   public static final void ManagedDialog(kotlin.jvm.functions.Function0<kotlin.Unit>, java.lang.String, java.lang.String, boolean, kotlin.jvm.functions.Function3<? super com.zeroui.kit.components.WindowCloser, ? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, androidx.compose.runtime.Composer, int, int);
-  public static final void ManagedBottomSheet(kotlin.jvm.functions.Function0<kotlin.Unit>, java.lang.String, boolean, kotlin.jvm.functions.Function3<? super com.zeroui.kit.components.WindowCloser, ? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, androidx.compose.runtime.Composer, int, int);
+  public static final void ManagedBottomSheet(kotlin.jvm.functions.Function0<kotlin.Unit>, java.lang.String, boolean, boolean, kotlin.jvm.functions.Function3<? super com.zeroui.kit.components.WindowCloser, ? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, androidx.compose.runtime.Composer, int, int);
   public static final void DialogButtons(java.lang.String, kotlin.jvm.functions.Function0<kotlin.Unit>, kotlin.jvm.functions.Function0<kotlin.Unit>, androidx.compose.ui.Modifier, java.lang.String, boolean, androidx.compose.runtime.Composer, int, int);
   public static final void ConfirmDialog(java.lang.String, java.lang.String, java.lang.String, kotlin.jvm.functions.Function0<kotlin.Unit>, kotlin.jvm.functions.Function0<kotlin.Unit>, androidx.compose.runtime.Composer, int, int);
   public static final void ConfirmDialogHost(com.zeroui.kit.components.ConfirmDialogState, androidx.compose.runtime.Composer, int);
@@ -101,6 +101,8 @@ public final class com.zeroui.kit.components.InputKt {
   public static final void TextField-lotaTJQ(androidx.compose.ui.text.input.TextFieldValue, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.input.TextFieldValue, kotlin.Unit>, androidx.compose.ui.Modifier, long, float, java.lang.String, boolean, boolean, boolean, androidx.compose.ui.text.TextStyle, androidx.compose.foundation.text.KeyboardOptions, androidx.compose.foundation.text.KeyboardActions, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, boolean, int, int, androidx.compose.ui.text.input.VisualTransformation, kotlin.jvm.functions.Function1<? super androidx.compose.ui.text.TextLayoutResult, kotlin.Unit>, androidx.compose.foundation.interaction.MutableInteractionSource, androidx.compose.ui.graphics.Brush, androidx.compose.runtime.Composer, int, int, int, int);
   public static final void Slider(float, kotlin.jvm.functions.Function1<? super java.lang.Float, kotlin.Unit>, androidx.compose.ui.Modifier, boolean, kotlin.ranges.ClosedFloatingPointRange<java.lang.Float>, kotlin.jvm.functions.Function0<kotlin.Unit>, java.util.List<java.lang.Float>, androidx.compose.runtime.Composer, int, int);
 }
+public final class com.zeroui.kit.components.LiquidDropdownKt {
+}
 public final class com.zeroui.kit.components.MiscKt {
   public static final void SectionTitle(java.lang.String, androidx.compose.ui.Modifier, androidx.compose.foundation.layout.PaddingValues, androidx.compose.runtime.Composer, int, int);
   public static final void TabRow(java.util.List<java.lang.String>, int, kotlin.jvm.functions.Function1<? super java.lang.Integer, kotlin.Unit>, androidx.compose.ui.Modifier, androidx.compose.foundation.layout.PaddingValues, androidx.compose.runtime.Composer, int, int);
@@ -127,7 +129,7 @@ public final class com.zeroui.kit.components.NavigationKt {
 }
 public final class com.zeroui.kit.components.PageKt {
   public static final void BackButton(kotlin.jvm.functions.Function0<kotlin.Unit>, androidx.compose.ui.Modifier, androidx.compose.runtime.Composer, int, int);
-  public static final void ZeroPageFrame-gNPyAyM(java.lang.String, androidx.compose.ui.Modifier, kotlin.jvm.functions.Function0<kotlin.Unit>, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.layout.RowScope, ? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, float, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, int, kotlin.jvm.functions.Function1<? super kotlin.coroutines.Continuation<? super kotlin.Unit>, ? extends java.lang.Object>, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.layout.PaddingValues, ? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, androidx.compose.runtime.Composer, int, int);
+  public static final void ZeroPageFrame-Fsagccs(java.lang.String, androidx.compose.ui.Modifier, kotlin.jvm.functions.Function0<kotlin.Unit>, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.layout.RowScope, ? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, float, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, int, kotlin.jvm.functions.Function1<? super kotlin.coroutines.Continuation<? super kotlin.Unit>, ? extends java.lang.Object>, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.layout.PaddingValues, ? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, androidx.compose.runtime.Composer, int, int);
   public static final float getReadableContentWidth();
   public static final androidx.compose.foundation.layout.PaddingValues readablePadding-VpY3zN4(androidx.compose.foundation.layout.PaddingValues, float, float);
   public static androidx.compose.foundation.layout.PaddingValues readablePadding-VpY3zN4$default(androidx.compose.foundation.layout.PaddingValues, float, float, int, java.lang.Object);
@@ -192,6 +194,9 @@ public final class com.zeroui.kit.components.ScaffoldKt {
   public static final void Scaffold-7S2CLWI(androidx.compose.ui.Modifier, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, int, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, int, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, long, androidx.compose.foundation.layout.WindowInsets, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.layout.PaddingValues, ? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, androidx.compose.runtime.Composer, int, int, int);
   public static final com.zeroui.kit.components.TopBarScroll rememberTopBarScrollBehavior(androidx.compose.runtime.Composer, int);
   public static final void TopAppBar-Y28bFPM(java.lang.String, androidx.compose.ui.Modifier, long, java.lang.String, java.lang.String, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.layout.RowScope, ? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, com.zeroui.kit.components.TopBarScroll, float, com.zeroui.kit.glass.BlurBackdrop, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, androidx.compose.runtime.Composer, int, int, int);
+}
+public final class com.zeroui.kit.components.SearchFieldKt {
+  public static final void SearchField(androidx.compose.foundation.text.input.TextFieldState, java.lang.String, kotlin.jvm.functions.Function1<? super java.lang.String, kotlin.Unit>, androidx.compose.ui.Modifier, androidx.compose.ui.focus.FocusRequester, androidx.compose.runtime.Composer, int, int);
 }
 public final class com.zeroui.kit.components.SettingIcon {
   public static final int $stable;
@@ -350,6 +355,11 @@ public final class com.zeroui.kit.glass.HyperGlassKt {
   public static final androidx.compose.runtime.ProvidableCompositionLocal<java.lang.Boolean> getLocalOverlayHost();
   public static final androidx.compose.runtime.ProvidableCompositionLocal<com.zeroui.kit.glass.BlurBackdrop> getLocalOverlayBackdrop();
   public static final androidx.compose.runtime.ProvidableCompositionLocal<java.lang.Boolean> getLocalGlassWindow();
+  public static final androidx.compose.runtime.ProvidableCompositionLocal<com.zeroui.kit.glass.LiquidBackdrop> getLocalOverlayLiquid();
+  public static final androidx.compose.runtime.ProvidableCompositionLocal<com.zeroui.kit.glass.PopupSource> getLocalPopupBackdrop();
+  public static final androidx.compose.runtime.ProvidableCompositionLocal<java.lang.Boolean> getLocalLiquidWindow();
+  public static final androidx.compose.runtime.ProvidableCompositionLocal<com.zeroui.kit.glass.LiquidBackdrop> getLocalHeaderLayer();
+  public static final androidx.compose.runtime.ProvidableCompositionLocal<java.lang.Boolean> getLocalLiquidHeader();
   public static final androidx.compose.runtime.ProvidableCompositionLocal<java.lang.Boolean> getLocalGlassHeader();
   public static final void OverlayHost(androidx.compose.ui.Modifier, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, androidx.compose.runtime.Composer, int, int);
   public static final void HyperNavigationBar(java.util.List<com.zeroui.kit.components.NavBarItem>, int, kotlin.jvm.functions.Function1<? super java.lang.Integer, kotlin.Unit>, com.zeroui.kit.glass.BlurBackdrop, androidx.compose.ui.Modifier, boolean, kotlin.jvm.functions.Function1<? super java.lang.Integer, ? extends kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>>, boolean, androidx.compose.runtime.Composer, int, int);
@@ -379,9 +389,16 @@ public final class com.zeroui.kit.glass.LiquidGlassKt {
 }
 public final class com.zeroui.kit.glass.LiquidMotionKt {
 }
+public final class com.zeroui.kit.glass.LiquidPopupKt {
+  public static final androidx.compose.runtime.ProvidableCompositionLocal<com.zeroui.kit.glass.LiquidPopups> getLocalLiquidPopups();
+}
+public final class com.zeroui.kit.glass.LiquidPressKt {
+}
 public final class com.zeroui.kit.glass.LiquidRailTabsKt {
   public static final void LiquidRailTabs-IJfv_Tk(kotlin.jvm.functions.Function0<java.lang.Integer>, kotlin.jvm.functions.Function1<? super java.lang.Integer, kotlin.Unit>, com.zeroui.kit.glass.LiquidBackdrop, int, androidx.compose.ui.Modifier, float, long, float, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.layout.ColumnScope, ? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, androidx.compose.runtime.Composer, int, int);
   public static final void LiquidRailTab(androidx.compose.foundation.layout.ColumnScope, kotlin.jvm.functions.Function0<kotlin.Unit>, androidx.compose.ui.Modifier, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.layout.ColumnScope, ? super androidx.compose.runtime.Composer, ? super java.lang.Integer, kotlin.Unit>, androidx.compose.runtime.Composer, int, int);
+}
+public final class com.zeroui.kit.glass.LiquidSegmentedKt {
 }
 public final class com.zeroui.kit.glass.LiquidSliderKt {
   public static final void LiquidSlider-QUtB77c(kotlin.jvm.functions.Function0<java.lang.Float>, kotlin.jvm.functions.Function1<? super java.lang.Float, kotlin.Unit>, androidx.compose.ui.Modifier, kotlin.jvm.functions.Function0<kotlin.Unit>, com.zeroui.kit.glass.LiquidBackdrop, kotlin.ranges.ClosedFloatingPointRange<java.lang.Float>, float, float, float, float, int, float, androidx.compose.runtime.Composer, int, int, int);
@@ -412,6 +429,8 @@ public final class com.zeroui.kit.glass.PanelMaterial extends java.lang.Enum<com
   public static com.zeroui.kit.glass.PanelMaterial[] values();
   public static com.zeroui.kit.glass.PanelMaterial valueOf(java.lang.String);
   public static kotlin.enums.EnumEntries<com.zeroui.kit.glass.PanelMaterial> getEntries();
+}
+public final class com.zeroui.kit.glass.ProgressiveTopKt {
 }
 public final class com.zeroui.kit.motion.ZeroMotion {
   public static final com.zeroui.kit.motion.ZeroMotion INSTANCE;

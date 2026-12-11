@@ -56,6 +56,12 @@ data class ReaderPrefs(
     val limitWideWidth: Boolean = true,
     /** Decode resolution of the pages; lower values use less memory and scroll more smoothly. */
     val imageQuality: ImageQuality = ImageQuality.High,
+    /** Text size of the novel reader in sp. */
+    val novelFontSize: Int = 17,
+    /** Line height of the novel reader as a multiple of the text size. */
+    val novelLineSpacing: Float = 1.7f,
+    /** Color behind novel text; [ReaderBackground.Auto] follows the app theme. */
+    val novelBackground: ReaderBackground = ReaderBackground.Auto,
 ) {
     val paged: Boolean get() = mode != ReaderMode.Vertical
 }

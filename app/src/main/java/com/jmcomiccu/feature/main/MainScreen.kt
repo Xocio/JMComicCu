@@ -411,22 +411,6 @@ fun MainScreen(
                     Box(modifier = Modifier.retreatWhenCovered(navTransition, NavEdge.Start, reducedMotion)) { materialRail() }
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) { tabs(0.dp) }
                 }
-                maxWidth >= RailMinWidth && railAllowed -> Box(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(if (backdrop != null) Modifier.blurSource(backdrop) else Modifier),
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize().padding(start = CapsuleRailContentPadding)) { tabs(0.dp) }
-                    }
-                    Box(modifier = Modifier.retreatWhenCovered(navTransition, NavEdge.Start, reducedMotion)) { capsuleRail() }
-                }
-                material -> Box(modifier = Modifier.fillMaxSize()) {
-                    tabs(MaterialNavBottomPadding)
-                    Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(bottomRetreat)) {
-                        materialBar()
-                    }
-                }
                 liquid && liquidBackdrop != null && maxWidth >= RailMinWidth && railAllowed -> Box(modifier = Modifier.fillMaxSize()) {
                     Box(
                         modifier = Modifier
@@ -460,6 +444,22 @@ fun MainScreen(
                                 }
                             }
                         }
+                    }
+                }
+                maxWidth >= RailMinWidth && railAllowed -> Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(if (backdrop != null) Modifier.blurSource(backdrop) else Modifier),
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize().padding(start = CapsuleRailContentPadding)) { tabs(0.dp) }
+                    }
+                    Box(modifier = Modifier.retreatWhenCovered(navTransition, NavEdge.Start, reducedMotion)) { capsuleRail() }
+                }
+                material -> Box(modifier = Modifier.fillMaxSize()) {
+                    tabs(MaterialNavBottomPadding)
+                    Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(bottomRetreat)) {
+                        materialBar()
                     }
                 }
                 liquid && liquidBackdrop != null -> Box(modifier = Modifier.fillMaxSize()) {

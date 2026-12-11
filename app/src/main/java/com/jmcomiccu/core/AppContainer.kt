@@ -27,6 +27,7 @@ import com.jmcomiccu.data.CheckInRepository
 import com.jmcomiccu.data.FileTextStore
 import com.jmcomiccu.data.KeystoreCredentialVault
 import com.jmcomiccu.data.MemoryCredentialVault
+import com.jmcomiccu.data.NovelProgressRepository
 import com.jmcomiccu.data.ReadingHistoryRepository
 import com.jmcomiccu.data.backup.BackupManager
 import com.jmcomiccu.data.SettingsRepository
@@ -46,6 +47,10 @@ import com.jmcomiccu.data.download.HttpPageFetcher
 import com.jmcomiccu.data.download.NetworkMonitor
 import com.jmcomiccu.data.shelf.BookshelfRepository
 import com.jmcomiccu.data.stats.ReadingTimeRepository
+import com.jmcomiccu.data.together.InviteClipboard
+import com.jmcomiccu.data.together.TogetherRepository
+import com.jmcomiccu.data.together.UdpPeerNetwork
+import com.jmcomiccu.data.together.WebSocketRoomTransport
 import io.kazusa.jmcomic.core.runtime.JmxCore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -135,8 +140,24 @@ class AppContainer(context: Context) {
     val history: ReadingHistoryRepository by lazy {
         ReadingHistoryRepository(SharedPreferencesTextStore(appContext, UserPreferences, "reading_history"))
     }
+    val novelProgress: NovelProgressRepository by lazy {
+        NovelProgressRepository(SharedPreferencesTextStore(appContext, UserPreferences, "novel_progress"))
+    }
     val readingTime: ReadingTimeRepository by lazy {
         ReadingTimeRepository(FileTextStore(appContext.filesDir.resolve("reading_time.json")), scope)
+    }
+    val together: TogetherRepository by lazy {
+        TogetherRepository(
+            transport = WebSocketRoomTransport(),
+            savedStore = SharedPreferencesTextStore(appContext, UserPreferences, "together_room"),
+            nameStore = SharedPreferencesTextStore(appContext, UserPreferences, "together_name"),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1)),
+            peerNetwork = UdpPeerNetwork(),
+            routeStore = SharedPreferencesTextStore(appContext, UserPreferences, "together_route"),
+        )
+    }
+    val invites: InviteClipboard by lazy {
+        InviteClipboard(appContext, SharedPreferencesTextStore(appContext, UserPreferences, "together_clip"))
     }
     val backup: BackupManager by lazy {
         BackupManager(settings, bookshelf, history, taste, appVersion = BuildConfig.VERSION_NAME, readingTime = readingTime)

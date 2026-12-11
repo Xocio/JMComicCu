@@ -10,4 +10,7 @@ class LiquidBackdrop internal constructor(internal val layer: LiquidLayer)
 
 /** Sampling layer that blurred surfaces read. */
 @Stable
-class BlurBackdrop internal constructor(internal val layer: BlurLayer)
+class BlurBackdrop internal constructor(
+    internal val layer: BlurLayer,
+    internal val liquid: LiquidLayer? = null,
+)

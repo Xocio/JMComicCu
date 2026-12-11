@@ -33,6 +33,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.zeroui.kit.glass.LocalOverlayHost
+import com.zeroui.kit.glass.LocalOverlayLiquid
 import com.zeroui.kit.glass.LiquidToggle
 import com.zeroui.kit.glass.LocalLiquidIntensity
 import com.zeroui.kit.glass.LocalOverlayBackdrop
@@ -374,6 +376,20 @@ fun DropdownPreference(
             summary = summary,
             startAction = startAction,
             insideMargin = insideMargin,
+        )
+        return
+    }
+    if (!isMaterial() && LocalOverlayLiquid.current != null && LocalOverlayHost.current) {
+        LiquidDropdownPreference(
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelectedIndexChange = onSelectedIndexChange,
+            title = title,
+            modifier = modifier,
+            summary = summary,
+            startAction = startAction,
+            insideMargin = insideMargin,
+            enabled = enabled,
         )
         return
     }

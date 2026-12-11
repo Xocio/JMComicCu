@@ -1,5 +1,8 @@
 package com.zeroui.kit.components
 
+import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
+import top.yukonga.miuix.kmp.layout.BottomSheetDefaults
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,16 +41,30 @@ import com.zeroui.kit.R
 import com.zeroui.kit.glass.LocalCardGlass
 import com.zeroui.kit.glass.LocalGlassHeader
 import com.zeroui.kit.glass.LocalGlassWindow
+import com.zeroui.kit.glass.LocalLiquidIntensity
+import com.zeroui.kit.glass.LocalLiquidWindow
 import com.zeroui.kit.glass.LocalOverlayBackdrop
 import com.zeroui.kit.glass.LocalOverlayHost
+import com.zeroui.kit.glass.LocalOverlayLiquid
+import com.zeroui.kit.glass.LocalPopupBackdrop
+import com.zeroui.kit.glass.LiquidWindowAction
+import com.zeroui.kit.glass.PopupSource
+import com.zeroui.kit.glass.progressiveTop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.zeroui.kit.glass.isHyperGlass
+import com.zeroui.kit.glass.liquidGlass
 import com.zeroui.kit.theme.DialogPosition
 import com.zeroui.kit.theme.LocalDialogPosition
 import com.zeroui.kit.theme.ProvideContentColor
+import com.zeroui.kit.theme.ZeroTheme
 import com.zeroui.kit.theme.isMaterial
 import kotlinx.coroutines.CompletableDeferred
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.layout.DialogMotion
 import top.yukonga.miuix.kmp.layout.SheetMotion
 import androidx.compose.material3.Text as MaterialText
@@ -89,6 +106,28 @@ fun WindowDialog(
                     HighRefreshRateEffect()
                     content()
                 }
+            }
+            return
+        }
+        val liquid = LocalOverlayLiquid.current
+        if (liquid != null && LocalOverlayHost.current && !LocalMiuixWindow.current) {
+            val locals = currentCompositionLocalContext
+            val intensity = LocalLiquidIntensity.current
+            val tint = ZeroTheme.colors.card.copy(alpha = LiquidWindowTint)
+            OverlayDialog(
+                show = show,
+                modifier = modifier,
+                title = title,
+                summary = summary,
+                onDismissRequest = onDismissRequest,
+                onDismissFinished = onDismissFinished,
+                largeScreen = largeScreen,
+                surface = {
+                    val shape = RoundedCornerShape(cornerRadius)
+                    Modifier.liquidGlass(liquid, { shape }, tint, blurRadius = LiquidWindowBlur, intensity = intensity)
+                },
+            ) {
+                LiquidWindowContent(locals, content)
             }
             return
         }
@@ -165,13 +204,16 @@ fun WindowBottomSheet(
     onDismissRequest: (() -> Unit)? = null,
     onDismissFinished: (() -> Unit)? = null,
     allowDismiss: Boolean = true,
+    fullWidth: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     if (!isMaterial()) {
         val hyper = isHyperGlass()
         if (hyper && LocalOverlayHost.current) {
             val locals = currentCompositionLocalContext
+            val glassMargin = GlassBottomSheetDefaults.InsideMargin
             GlassBottomSheet(
+                insideMargin = if (fullWidth) DpSize(0.dp, glassMargin.height) else glassMargin,
                 onDismissRequest = onDismissRequest ?: {},
                 show = show,
                 backdrop = LocalOverlayBackdrop.current?.layer,
@@ -189,7 +231,34 @@ fun WindowBottomSheet(
             }
             return
         }
+        val margin = BottomSheetDefaults.insideMargin
+        val inside = if (fullWidth) DpSize(0.dp, margin.height) else margin
+        val liquid = LocalOverlayLiquid.current
+        if (liquid != null && LocalOverlayHost.current && !LocalMiuixWindow.current) {
+            val locals = currentCompositionLocalContext
+            val intensity = LocalLiquidIntensity.current
+            val tint = ZeroTheme.colors.page.copy(alpha = LiquidWindowTint)
+            OverlayBottomSheet(
+                show = show,
+                modifier = modifier,
+                title = title,
+                startAction = startAction?.let { action -> { LiquidWindowAction(action) } },
+                endAction = endAction?.let { action -> { LiquidWindowAction(action) } },
+                onDismissRequest = onDismissRequest,
+                onDismissFinished = onDismissFinished,
+                insideMargin = inside,
+                allowDismiss = allowDismiss,
+                surface = {
+                    val shape = RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
+                    Modifier.liquidGlass(liquid, { shape }, tint, blurRadius = LiquidWindowBlur, intensity = intensity)
+                },
+            ) {
+                LiquidWindowContent(locals, content)
+            }
+            return
+        }
         MiuixWindowBottomSheet(
+            insideMargin = inside,
             show = show,
             modifier = modifier,
             title = title,
@@ -235,7 +304,8 @@ fun WindowBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+                    .padding(horizontal = if (fullWidth) 0.dp else 24.dp)
+                    .padding(bottom = if (fullWidth) 0.dp else 16.dp),
             ) {
                 if (title != null || startAction != null || endAction != null) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -276,6 +346,30 @@ private fun GlassWindowContent(
         )
     }
 }
+
+/** Content of a Liquid Glass window with the locals of its call site and the window's content color. */
+@Composable
+private fun LiquidWindowContent(locals: CompositionLocalContext, content: @Composable () -> Unit) {
+    val contentColor = MiuixLocalContentColor.current
+    CompositionLocalProvider(locals) {
+        CompositionLocalProvider(
+            MiuixLocalContentColor provides contentColor,
+            LocalLiquidWindow provides true,
+            LocalCardGlass provides null,
+        ) {
+            HighRefreshRateEffect()
+            val screen = LocalOverlayLiquid.current
+            val own = rememberLayerBackdrop()
+            val popups = if (screen == null) null else rememberCombinedBackdrop(screen.layer, own)
+            CompositionLocalProvider(LocalPopupBackdrop provides popups?.let(::PopupSource)) {
+                Column(Modifier.fillMaxWidth().layerBackdrop(own).progressiveTop()) { content() }
+            }
+        }
+    }
+}
+
+private const val LiquidWindowTint = 0.66f
+private val LiquidWindowBlur = 20.dp
 
 /** Closes a managed window and runs an action after its exit animation. */
 @Stable
@@ -346,6 +440,7 @@ fun ManagedBottomSheet(
     onDismiss: () -> Unit,
     title: String? = null,
     dismissible: Boolean = true,
+    fullWidth: Boolean = false,
     content: @Composable WindowCloser.() -> Unit,
 ) {
     val presence = rememberManagedPresence(onDismiss)
@@ -355,6 +450,7 @@ fun ManagedBottomSheet(
         onDismissRequest = { presence.dismiss() },
         onDismissFinished = { presence.finished() },
         allowDismiss = dismissible,
+        fullWidth = fullWidth,
     ) {
         presence.closer.content()
     }

@@ -90,6 +90,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Recent
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.Router
 import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
 import top.yukonga.miuix.kmp.icon.symbol.Tags
 import top.yukonga.miuix.kmp.icon.symbol.Translate
 
@@ -105,6 +106,7 @@ private object MineIcons {
     val downloads = SettingIcon({ MiuixIcons.Symbol.Download.vector() }, { MiuixIcons.Symbol.Download.vector() }, IconHue.Green)
     val bookshelf = SettingIcon({ MiuixIcons.Symbol.Book.vector() }, { MiuixIcons.Symbol.Book.vector() }, IconHue.Purple)
     val notifications = SettingIcon({ MiuixIcons.Symbol.Notifications.vector() }, { MiuixIcons.Symbol.Notifications.vector() }, IconHue.Red)
+    val together = SettingIcon({ MiuixIcons.Symbol.SharedMembers.vector() }, { MiuixIcons.Symbol.SharedMembers.vector() }, IconHue.Green)
     val tags = SettingIcon({ MiuixIcons.Symbol.Tags.vector() }, { MiuixIcons.Symbol.Tags.vector() }, IconHue.Teal)
     val tracking = SettingIcon({ MiuixIcons.Symbol.Update.vector() }, { MiuixIcons.Symbol.Update.vector() }, IconHue.Orange)
     val tasks = SettingIcon({ MiuixIcons.Symbol.Tasks.vector() }, { MiuixIcons.Symbol.Tasks.vector() }, IconHue.Amber)
@@ -135,6 +137,7 @@ fun MineScreen(bottomPadding: Dp, onNavigate: (AppRoute) -> Unit) {
     var showLogin by rememberSaveable { mutableStateOf(false) }
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
     var showCalendar by rememberSaveable { mutableStateOf(false) }
+    val room by container.together.room.collectAsStateWithLifecycle()
     val unread by produceState<Int?>(null, account?.id) {
         value = if (account == null) null else (container.member.unreadCount() as? Outcome.Ok)?.value
     }
@@ -206,6 +209,13 @@ fun MineScreen(bottomPadding: Dp, onNavigate: (AppRoute) -> Unit) {
         }
         item(key = "community") {
             ListSection(title = stringResource(R.string.mine_community)) {
+                ArrowPreference(
+                    title = stringResource(R.string.together_title),
+                    summary = room?.let { stringResource(R.string.together_in_room, it.members.size) }
+                        ?: stringResource(R.string.together_mine_summary),
+                    startAction = { PreferenceIcon(MineIcons.together) },
+                    onClick = { onNavigate(AppRoute.Together) },
+                )
                 ArrowPreference(
                     title = stringResource(R.string.notifications_title),
                     summary = unread?.takeIf { it > 0 }?.let { stringResource(R.string.mine_notifications_unread, it) }

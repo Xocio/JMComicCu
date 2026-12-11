@@ -114,6 +114,10 @@ import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.icon.symbol.LikeSelected
+import com.jmcomiccu.data.together.ReadingSpot
+import com.jmcomiccu.data.together.RoomBook
+import com.jmcomiccu.feature.together.TogetherSheet
+import com.jmcomiccu.feature.together.rememberOpenRoomBook
 
 private const val CollapsedChapterRows = 3
 
@@ -185,6 +189,7 @@ fun DetailScreen(albumId: String, onBack: () -> Unit, onNavigate: (AppRoute) -> 
         }
     }
 
+    var showTogether by rememberSaveable { mutableStateOf(false) }
     var showMore by rememberSaveable { mutableStateOf(false) }
     val hero = LocalCoverHero.current
     val opened = remember(albumId) { hero.flight?.takeIf { it.albumId == albumId } }
@@ -306,7 +311,19 @@ fun DetailScreen(albumId: String, onBack: () -> Unit, onNavigate: (AppRoute) -> 
             title = detail.title,
             onDismiss = { showMore = false },
             onLoginRequired = { showLogin = true },
+            onTogether = { showTogether = true },
             onMessage = { message -> scope.launch { snackbar.showSnackbar(message.ifBlank { failedText }) } },
+        )
+    }
+    if (showTogether && detail != null) {
+        val chapterId = progress?.chapterId ?: detail.chapters.firstOrNull()?.id
+        TogetherSheet(
+            onDismiss = { showTogether = false },
+            book = chapterId?.let { RoomBook(albumId, detail.title, it) },
+            spot = chapterId?.let { ReadingSpot(it, progress?.takeIf { record -> record.chapterId == it }?.page ?: 0) },
+            chapters = detail.chapters,
+            cover = detail.coverUrl,
+            onOpen = rememberOpenRoomBook(),
         )
     }
     if (showDownload && detail != null) {
@@ -678,8 +695,17 @@ private fun HeaderRow(
     title: String,
     extras: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {},
 ) {
+    var viewing by rememberSaveable { mutableStateOf(false) }
+    if (viewing) CoverViewer(albumId, coverUrl, onDismiss = { viewing = false })
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        ComicCover(coverUrl, Modifier.weight(0.42f).heroTarget(albumId), placeholderUrl = placeholderCover)
+        ComicCover(
+            url = coverUrl,
+            modifier = Modifier
+                .weight(0.42f)
+                .heroTarget(albumId)
+                .clickable(interactionSource = null, indication = null) { viewing = true },
+            placeholderUrl = placeholderCover,
+        )
         Column(modifier = Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = title,

@@ -33,6 +33,7 @@ internal fun AlbumMoreSheet(
     title: String,
     onDismiss: () -> Unit,
     onLoginRequired: () -> Unit,
+    onTogether: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val container = appContainer()
@@ -44,6 +45,16 @@ internal fun AlbumMoreSheet(
     val openFailed = stringResource(R.string.archive_open_failed)
     ManagedBottomSheet(onDismiss = onDismiss, title = title) {
         ListSection(title = stringResource(R.string.detail_more)) {
+            ListRow(
+                title = stringResource(R.string.together_title),
+                summary = stringResource(R.string.together_summary),
+                onClick = {
+                    close {
+                        onDismiss()
+                        onTogether()
+                    }
+                },
+            )
             ListRow(
                 title = stringResource(R.string.tracking_toggle),
                 summary = stringResource(R.string.tracking_toggle_summary),

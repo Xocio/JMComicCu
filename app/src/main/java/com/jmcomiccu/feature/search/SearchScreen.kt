@@ -15,10 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +27,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,7 +37,7 @@ import com.jmcomiccu.feature.account.appContainer
 import com.jmcomiccu.core.vector
 import com.jmcomiccu.comic.ComicCard
 import com.jmcomiccu.feature.comic.ComicCover
-import com.jmcomiccu.feature.comic.DelayedLoading
+import com.jmcomiccu.feature.comic.ListLoading
 import com.jmcomiccu.feature.comic.GridEdge
 import com.jmcomiccu.feature.comic.StateMessage
 import com.jmcomiccu.feature.comic.errorText
@@ -58,14 +54,13 @@ import com.zeroui.kit.components.IconButton
 import com.zeroui.kit.components.SectionTitle
 import com.zeroui.kit.components.TabRow
 import com.zeroui.kit.components.Text
-import com.zeroui.kit.components.TextField
+import com.zeroui.kit.components.SearchField
 import com.zeroui.kit.components.ZeroPageFrame
 import com.zeroui.kit.theme.ZeroTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
 
 /** Search page: query field; history, hot tags and a chart before the first search, a paged result grid after it. */
 @Composable
@@ -95,39 +90,20 @@ fun SearchScreen(initialQuery: String, onBack: () -> Unit, onNavigate: (AppRoute
     LaunchedEffect(Unit) { if (initialQuery.isBlank()) focus.requestFocus() }
     LoadMoreEffect(gridState, viewModel::loadMore)
 
-    ZeroPageFrame(title = stringResource(R.string.search), onBack = onBack) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-            TextField(
+    ZeroPageFrame(
+        title = stringResource(R.string.search),
+        onBack = onBack,
+        topBarBottom = {
+            SearchField(
                 state = field,
-                label = stringResource(R.string.search_hint),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                onKeyboardAction = { submit(field.text.toString()) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = MiuixIcons.Symbol.Search.vector(),
-                        contentDescription = null,
-                        tint = ZeroTheme.colors.contentMuted,
-                        modifier = Modifier.padding(start = 12.dp, end = 4.dp),
-                    )
-                },
-                trailingIcon = {
-                    if (field.text.isNotEmpty()) {
-                        IconButton(onClick = { field.clearText() }) {
-                            Icon(
-                                imageVector = MiuixIcons.Symbol.SearchBoxClear.vector(),
-                                contentDescription = stringResource(R.string.clear),
-                                tint = ZeroTheme.colors.contentMuted,
-                            )
-                        }
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                    .focusRequester(focus),
+                placeholder = stringResource(R.string.search_hint),
+                onSearch = submit,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                focusRequester = focus,
             )
+        },
+    ) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             if (submitted.query.isEmpty()) {
                 val pick: (String) -> Unit = { query ->
                     field.edit { replace(0, length, query) }
@@ -244,7 +220,7 @@ private fun LazyListScope.searchChart(
     }
     item(key = "chart") {
         when {
-            chart.comics.isEmpty() && chart.loading -> DelayedLoading()
+            chart.comics.isEmpty() && chart.loading -> ListLoading()
             chart.comics.isEmpty() -> StateMessage(errorText(chart.error), onRetry = { onPeriod(chart.period) })
             else -> Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),

@@ -16,6 +16,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.zeroui.kit.glass.LocalGlassHeader
 import com.zeroui.kit.glass.LocalGlassWindow
+import com.zeroui.kit.glass.LocalLiquidHeader
+import com.zeroui.kit.glass.LiquidCapsuleButton
+import com.zeroui.kit.glass.LiquidHeaderIcon
+import com.zeroui.kit.glass.isLiquidEnabled
 import com.zeroui.kit.theme.MiuixButtonTextStyle
 import com.zeroui.kit.theme.isMaterial
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -54,6 +58,21 @@ fun Button(
     insideMargin: PaddingValues = ButtonDefaults.InsideMargin,
     content: @Composable RowScope.() -> Unit,
 ) {
+    if (!isMaterial() && isLiquidEnabled() && cornerRadius == ButtonDefaults.CornerRadius) {
+        LiquidCapsuleButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            primary = variant == ButtonVariant.Primary,
+            containerColor = containerColor,
+            contentColor = contentColor,
+            minWidth = minWidth,
+            minHeight = minHeight,
+            insideMargin = insideMargin,
+            content = content,
+        )
+        return
+    }
     if (!isMaterial()) {
         val base = if (variant == ButtonVariant.Primary) {
             ButtonDefaults.buttonColorsPrimary()
@@ -126,6 +145,22 @@ fun TextButton(
             role = if (variant == ButtonVariant.Primary) GlassDialogButtonRole.Primary else GlassDialogButtonRole.Normal,
         ) {
             Text(text = text, style = textStyle ?: MiuixButtonTextStyle)
+        }
+        return
+    }
+    if (!isMaterial() && isLiquidEnabled() && cornerRadius == ButtonDefaults.CornerRadius) {
+        LiquidCapsuleButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            primary = variant == ButtonVariant.Primary,
+            containerColor = containerColor,
+            contentColor = contentColor,
+            minWidth = minWidth,
+            minHeight = minHeight,
+            insideMargin = insideMargin,
+        ) {
+            Text(text = text, style = textStyle ?: MiuixButtonTextStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         return
     }
@@ -206,6 +241,10 @@ fun IconButton(
     if (!isMaterial()) {
         if (LocalGlassHeader.current && enabled) {
             GlassIconButton(onClick = onClick, modifier = modifier, content = content)
+            return
+        }
+        if (LocalLiquidHeader.current && enabled) {
+            LiquidHeaderIcon(onClick = onClick, modifier = modifier, content = content)
             return
         }
         MiuixIconButton(

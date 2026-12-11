@@ -9,7 +9,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -144,14 +145,38 @@ internal fun rememberReaderZoomState(list: LazyListState): ReaderZoomState {
     return remember(list) { ReaderZoomState(list, scope) }
 }
 
-/** Tap, double-tap, pinch and pan handling of the reader viewport. */
+/** Tap, double-tap, pinch and pan handling of the reader viewport; a tap matched by [immediate] skips the double-tap wait. */
 @Composable
-internal fun Modifier.readerGestures(zoom: ReaderZoomState, onTap: (Offset) -> Unit): Modifier {
+internal fun Modifier.readerGestures(
+    zoom: ReaderZoomState,
+    immediate: (Offset) -> Boolean = { false },
+    onTap: (Offset) -> Unit,
+): Modifier {
+    val currentImmediate by rememberUpdatedState(immediate)
+    val currentTap by rememberUpdatedState(onTap)
     val slop = LocalViewConfiguration.current.touchSlop
     return this
         .onSizeChanged { zoom.size = it.toSize() }
         .pointerInput(zoom) {
-            detectTapGestures(onTap = { onTap(it) }, onDoubleTap = { zoom.toggle(it) })
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                down.consume()
+                val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                up.consume()
+                if (currentImmediate(down.position)) {
+                    currentTap(up.position)
+                    return@awaitEachGesture
+                }
+                val second = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown() }
+                if (second == null) {
+                    currentTap(up.position)
+                } else {
+                    second.consume()
+                    val secondUp = waitForUpOrCancellation() ?: return@awaitEachGesture
+                    secondUp.consume()
+                    zoom.toggle(secondUp.position)
+                }
+            }
         }
         .pointerInput(zoom) {
             awaitEachGesture {

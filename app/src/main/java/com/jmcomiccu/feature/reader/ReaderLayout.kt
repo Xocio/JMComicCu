@@ -31,7 +31,18 @@ internal fun tapAction(x: Float, width: Float, rightToLeft: Boolean): TapAction 
     }
 }
 
-/** Width share of each tap edge. */
+/** Tap action at [y] of a [height] tall strip; the top third scrolls back and the bottom third scrolls on. */
+internal fun stripTapAction(y: Float, height: Float): TapAction {
+    if (height <= 0f) return TapAction.Toggle
+    val fraction = y / height
+    return when {
+        fraction < EdgeFraction -> TapAction.Previous
+        fraction > 1f - EdgeFraction -> TapAction.Next
+        else -> TapAction.Toggle
+    }
+}
+
+/** Screen share of each tap edge. */
 private const val EdgeFraction = 0.3f
 
 /** Auto scroll distance per second in dp for a speed from 1 to 10. */

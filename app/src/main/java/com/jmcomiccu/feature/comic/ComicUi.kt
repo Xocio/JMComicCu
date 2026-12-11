@@ -1,5 +1,8 @@
 package com.jmcomiccu.feature.comic
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,6 +20,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +47,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
 import com.zeroui.kit.motion.LocalReducedMotion
 import androidx.compose.ui.platform.LocalContext
@@ -60,6 +66,7 @@ import com.jmcomiccu.comic.coverRequest
 import com.zeroui.kit.components.ButtonVariant
 import com.zeroui.kit.components.LoadingIndicator
 import com.zeroui.kit.components.Text
+import com.zeroui.kit.components.Card
 import com.zeroui.kit.components.TextButton
 import com.zeroui.kit.theme.ZeroTheme
 
@@ -162,23 +169,15 @@ fun CenterLoading(modifier: Modifier = Modifier) {
     }
 }
 
-/** Spinner that fades in only when loading takes longer than a moment. */
+/** Placeholder rows of a loading page, shown from the first frame; [cover] adds a cover to each row. */
 @Composable
-fun DelayedLoading(modifier: Modifier = Modifier.fillMaxWidth().height(160.dp)) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(SpinnerDelayMillis)
-        visible = true
-    }
-    val alpha by animateFloatAsState(if (visible) 1f else 0f, label = "spinner")
-    Box(modifier = modifier.graphicsLayer { this.alpha = alpha }, contentAlignment = Alignment.Center) {
-        if (visible) LoadingIndicator()
+fun ListLoading(modifier: Modifier = Modifier.fillMaxWidth(), cover: Boolean = true) {
+    Box(modifier = modifier.padding(top = 4.dp).clipToBounds()) {
+        MediaListSkeleton(cover = cover)
     }
 }
 
-private const val SpinnerDelayMillis = 300L
-
-/** Centered message with an optional retry button. */
+/** An empty state, or with [onRetry] a card with the load error and a retry button. */
 @Composable
 fun StateMessage(
     message: String,
@@ -186,45 +185,84 @@ fun StateMessage(
     onRetry: (() -> Unit)? = null,
     actionText: String? = null,
     onAction: (() -> Unit)? = null,
+    hint: String? = null,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(ZeroTheme.colors.card)
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    if (onRetry == null) {
+        EmptyState(message, modifier, hint, actionText, onAction)
+        return
+    }
+    Box(
+        modifier = modifier.fillMaxWidth().heightIn(min = stateHeight()).padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier.size(52.dp).clip(CircleShape).background(ZeroTheme.colors.content.copy(alpha = 0.06f)),
-            contentAlignment = Alignment.Center,
+        Card(
+            modifier = Modifier.widthIn(max = StateCardWidth).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
         ) {
-            Icon(
-                imageVector = MiuixIcons.Symbol.Info.vector(),
-                contentDescription = null,
-                tint = ZeroTheme.colors.contentMuted,
-                modifier = Modifier.size(26.dp),
+            Text(
+                text = stringResource(R.string.state_error_title),
+                style = ZeroTheme.typography.title,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
             )
-        }
-        Text(
-            text = message,
-            color = ZeroTheme.colors.contentMuted,
-            textAlign = TextAlign.Center,
-        )
-        if (onRetry != null) {
+            Text(
+                text = message,
+                style = ZeroTheme.typography.label,
+                color = ZeroTheme.colors.contentMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
             TextButton(
                 text = stringResource(R.string.retry),
                 onClick = onRetry,
                 variant = ButtonVariant.Primary,
+                modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
             )
-        }
-        if (actionText != null && onAction != null) {
-            TextButton(text = actionText, onClick = onAction, variant = ButtonVariant.Primary)
+            if (actionText != null && onAction != null) {
+                TextButton(text = actionText, onClick = onAction, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+            }
         }
     }
 }
+
+/** Nothing to show: an icon, one line, an optional subtitle and an optional action. */
+@Composable
+private fun EmptyState(message: String, modifier: Modifier, hint: String?, actionText: String?, onAction: (() -> Unit)?) {
+    val accent = ZeroTheme.colors.accent
+    Column(
+        modifier = modifier.fillMaxWidth().heightIn(min = stateHeight()).padding(horizontal = 32.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+    ) {
+        Box(
+            modifier = Modifier.size(80.dp).clip(CircleShape).background(accent.copy(alpha = 0.1f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(imageVector = MiuixIcons.Symbol.Info.vector(), contentDescription = null, tint = accent, modifier = Modifier.size(36.dp))
+        }
+        Text(text = message, style = ZeroTheme.typography.title, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        if (hint != null) {
+            Text(text = hint, style = ZeroTheme.typography.label, color = ZeroTheme.colors.contentMuted, textAlign = TextAlign.Center)
+        }
+        if (actionText != null && onAction != null) {
+            TextButton(
+                text = actionText,
+                onClick = onAction,
+                variant = ButtonVariant.Primary,
+                modifier = Modifier.padding(top = 8.dp).widthIn(min = 180.dp),
+            )
+        }
+    }
+}
+
+private val StateCardWidth = 400.dp
+
+/** Height that puts a state in the middle of a page under its title bar. */
+@Composable
+private fun stateHeight(): Dp = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * StateHeightShare).toDp() }
+
+private const val StateHeightShare = 0.6f
 
 /** [message] or the generic load failure text when it is blank. */
 @Composable
@@ -255,13 +293,6 @@ fun LazyGridScope.pagedComics(
                 contentAlignment = Alignment.Center,
             ) { LoadingIndicator() }
             state.endReached && state.items.isEmpty() -> StateMessage(stringResource(R.string.empty_list))
-            state.endReached -> Text(
-                text = stringResource(R.string.list_end),
-                style = ZeroTheme.typography.caption,
-                color = ZeroTheme.colors.contentMuted,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
-            )
             else -> Spacer(Modifier.height(72.dp))
         }
     }

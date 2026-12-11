@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.zeroui.kit.R
 import com.zeroui.kit.glass.BlurredTopBar
 import com.zeroui.kit.glass.LocalGlassHeader
+import com.zeroui.kit.glass.LocalLiquidHeader
 import com.zeroui.kit.glass.rememberTopBarBackdrop
 import com.zeroui.kit.glass.topBarBlurSource
 import com.zeroui.kit.glass.topBarColor
@@ -39,7 +40,7 @@ import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 /** Back icon button; a chevron inside the HyperOS 4 glass top bar. */
 @Composable
 fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val glass = LocalGlassHeader.current
+    val glass = LocalGlassHeader.current || LocalLiquidHeader.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     IconButton(onClick = onClick, modifier = modifier) {
         Icon(
@@ -58,6 +59,7 @@ fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
  * @param onBack Shows a back button when not null.
  * @param bottomInset Extra bottom padding added to the content padding.
  * @param onScrollToTop Scrolls the content back to its top; runs when the top bar is tapped and when [topRequests] increases.
+ * @param topBarBottom Content pinned under the title, such as a [SearchField].
  */
 @Composable
 fun ZeroPageFrame(
@@ -69,6 +71,7 @@ fun ZeroPageFrame(
     snackbarHost: @Composable () -> Unit = {},
     topRequests: Int = 0,
     onScrollToTop: (suspend () -> Unit)? = null,
+    topBarBottom: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scrollBehavior = rememberTopBarScrollBehavior()
@@ -99,6 +102,7 @@ fun ZeroPageFrame(
                     actions = actions,
                     scrollBehavior = scrollBehavior,
                     backdrop = backdrop,
+                    bottomContent = topBarBottom,
                 )
             }
         },

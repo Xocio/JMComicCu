@@ -25,6 +25,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.zeroui.kit.glass.BlurBackdrop
 import com.zeroui.kit.glass.LocalGlassHeader
+import com.zeroui.kit.glass.LocalLiquidHeader
+import com.zeroui.kit.glass.LiquidBackdrop
+import com.zeroui.kit.glass.LocalHeaderLayer
+import com.zeroui.kit.glass.LiquidHeaderGroup
 import com.zeroui.kit.glass.LocalOverlayHost
 import com.zeroui.kit.glass.LocalPageBackground
 import com.zeroui.kit.glass.PageGlassHost
@@ -191,6 +195,33 @@ fun TopAppBar(
         return
     }
     if (!isMaterial()) {
+        val header = backdrop?.liquid
+        val userNavigation = navigationIcon
+        val userActions = actions
+        val navigationIcon: @Composable () -> Unit = if (header == null) {
+            userNavigation
+        } else {
+            {
+                CompositionLocalProvider(LocalLiquidHeader provides true) {
+                    LiquidHeaderGroup(header) { userNavigation() }
+                }
+            }
+        }
+        val actions: @Composable RowScope.() -> Unit = if (header == null) {
+            userActions
+        } else {
+            {
+                CompositionLocalProvider(LocalLiquidHeader provides true) {
+                    LiquidHeaderGroup(header) { userActions() }
+                }
+            }
+        }
+        val userBottom = bottomContent
+        val bottomContent: @Composable () -> Unit = if (header == null) {
+            userBottom
+        } else {
+            { CompositionLocalProvider(LocalHeaderLayer provides remember(header) { LiquidBackdrop(header) }, content = userBottom) }
+        }
         if (compact) {
             MiuixSmallTopAppBar(
                 title = title,

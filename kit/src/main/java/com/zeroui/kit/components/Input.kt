@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import com.zeroui.kit.glass.LocalGlassWindow
+import com.zeroui.kit.glass.LocalLiquidWindow
 import com.zeroui.kit.theme.ZeroTheme
 import com.zeroui.kit.theme.isMaterial
 import top.yukonga.miuix.kmp.basic.TextFieldColors
@@ -106,10 +107,10 @@ private fun labelSlot(label: String, asPlaceholder: Boolean): (@Composable () ->
 private fun placeholderSlot(label: String, asPlaceholder: Boolean): (@Composable () -> Unit)? =
     if (label.isEmpty() || !asPlaceholder) null else ({ MaterialText(label) })
 
-/** Text field colors; translucent inside HyperOS 4 glass windows. */
+/** Text field colors; translucent inside glass windows. */
 @Composable
 private fun textFieldColors(): TextFieldColors =
-    if (LocalGlassWindow.current) GlassTextFieldDefaults.textFieldColors() else TextFieldDefaults.textFieldColors()
+    if (LocalGlassWindow.current || LocalLiquidWindow.current) GlassTextFieldDefaults.textFieldColors() else TextFieldDefaults.textFieldColors()
 
 /** Text input backed by [state]. */
 @Composable

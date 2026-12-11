@@ -14,8 +14,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -23,7 +21,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.jmcomiccu.R
@@ -32,9 +29,8 @@ import com.jmcomiccu.comic.ListPager
 import com.jmcomiccu.comic.ListState
 import com.jmcomiccu.comic.MemberSource
 import com.jmcomiccu.comic.NovelCard
-import com.jmcomiccu.comic.NovelChapterItem
-import com.jmcomiccu.comic.NovelText
 import com.jmcomiccu.comic.Outcome
+import com.jmcomiccu.feature.account.appContainer
 import com.jmcomiccu.core.appViewModel
 import com.jmcomiccu.core.vector
 import com.jmcomiccu.feature.account.appAccount
@@ -49,6 +45,7 @@ import com.zeroui.kit.components.SectionTitle
 import com.zeroui.kit.components.TabRow
 import com.zeroui.kit.components.Text
 import com.zeroui.kit.components.TextButton
+import com.zeroui.kit.components.SearchField
 import com.zeroui.kit.components.ZeroPageFrame
 import com.zeroui.kit.theme.ZeroTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,16 +113,19 @@ fun NovelsScreen(onBack: () -> Unit, onNavigate: (AppRoute) -> Unit) {
     val listState = rememberLazyListState()
     val search = rememberTextFieldState(query)
     ListLoadMoreEffect(listState, viewModel::loadMore)
-    ZeroPageFrame(title = stringResource(R.string.novels_title), onBack = onBack) { padding ->
+    ZeroPageFrame(
+        title = stringResource(R.string.novels_title),
+        onBack = onBack,
+        topBarBottom = {
+            SearchField(
+                state = search,
+                placeholder = stringResource(R.string.novels_search),
+                onSearch = viewModel::search,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        },
+    ) { padding ->
         LazyColumn(state = listState, contentPadding = listPadding(padding)) {
-            item(key = "search") {
-                SearchField(
-                    state = search,
-                    label = stringResource(R.string.novels_search),
-                    onSearch = viewModel::search,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                )
-            }
             item(key = "tabs") {
                 TabRow(
                     tabs = NovelTab.entries.map { stringResource(it.labelRes) },
@@ -176,6 +176,7 @@ fun NovelScreen(novelId: String, onBack: () -> Unit, onNavigate: (AppRoute) -> U
             }
         },
     ) { padding ->
+        val positions by appContainer().novelProgress.positions.collectAsStateWithLifecycle()
         LoadableContent(state, padding, onRetry = viewModel::reload) { novel ->
             LazyColumn(contentPadding = listPadding(padding)) {
                 item(key = "header") {
@@ -218,11 +219,12 @@ fun NovelScreen(novelId: String, onBack: () -> Unit, onNavigate: (AppRoute) -> U
                         )
                     }
                 }
-                novel.chapters.firstOrNull()?.let { first ->
+                val resume = novel.chapters.firstOrNull { it.id == positions.firstOrNull { p -> p.novelId == novel.id }?.chapterId }
+                (resume ?: novel.chapters.firstOrNull())?.let { start ->
                     item(key = "read") {
                         TextButton(
-                            text = stringResource(R.string.novel_read),
-                            onClick = { onNavigate(AppRoute.NovelReader(novel.id, first.id)) },
+                            text = if (resume == null) stringResource(R.string.novel_read) else stringResource(R.string.novel_continue, resume.title),
+                            onClick = { onNavigate(AppRoute.NovelReader(novel.id, start.id)) },
                             variant = ButtonVariant.Primary,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = BlockEdge, vertical = 8.dp),
                         )
@@ -280,114 +282,3 @@ class NovelDetailViewModel(
     /** Shows [message] in the snackbar. */
     fun notice(message: String) = say(message)
 }
-
-/** Reader state of one chapter. */
-@Immutable
-data class NovelReaderState(
-    val chapters: List<NovelChapterItem> = emptyList(),
-    val chapterId: String = "",
-    val text: Loadable<NovelText> = Loadable.Loading,
-    val fontSize: Int = DefaultFontSize,
-) {
-    val index: Int get() = chapters.indexOfFirst { it.id == chapterId }
-}
-
-/** Loads chapter texts and moves between chapters. */
-class NovelReaderViewModel(
-    private val explore: ExploreSource,
-    private val novelId: String,
-    chapterId: String,
-) : MessageViewModel() {
-    private val mutable = MutableStateFlow(NovelReaderState(chapterId = chapterId))
-
-    val state: StateFlow<NovelReaderState> = mutable.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            (explore.novel(novelId) as? Outcome.Ok)?.let { info -> mutable.value = mutable.value.copy(chapters = info.value.chapters) }
-        }
-        load()
-    }
-
-    fun open(chapterId: String) {
-        mutable.value = mutable.value.copy(chapterId = chapterId)
-        load()
-    }
-
-    fun step(delta: Int) {
-        val current = mutable.value
-        current.chapters.getOrNull(current.index + delta)?.let { open(it.id) }
-    }
-
-    fun changeFont(delta: Int) {
-        mutable.value = mutable.value.copy(fontSize = (mutable.value.fontSize + delta).coerceIn(MinFontSize, MaxFontSize))
-    }
-
-    fun load() {
-        val id = mutable.value.chapterId
-        mutable.value = mutable.value.copy(text = Loadable.Loading)
-        viewModelScope.launch {
-            val text = when (val outcome = explore.novelChapter(id)) {
-                is Outcome.Ok -> Loadable.Ready(outcome.value)
-                is Outcome.Err -> Loadable.Failed(outcome.message)
-            }
-            if (mutable.value.chapterId == id) mutable.value = mutable.value.copy(text = text)
-        }
-    }
-}
-
-/** Text reader of a novel chapter. */
-@Composable
-fun NovelReaderScreen(novelId: String, chapterId: String, onBack: () -> Unit) {
-    val viewModel = appViewModel(key = "novel-reader:$novelId") { NovelReaderViewModel(explore, novelId, chapterId) }
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val listState = rememberLazyListState()
-    LaunchedEffect(state.chapterId) { listState.scrollToItem(0) }
-    val title = (state.text as? Loadable.Ready)?.value?.title?.takeIf { it.isNotBlank() }
-        ?: state.chapters.getOrNull(state.index)?.title
-        ?: stringResource(R.string.novels_title)
-    ZeroPageFrame(
-        title = title,
-        onBack = onBack,
-        actions = {
-            TextButton(text = "A-", onClick = { viewModel.changeFont(-1) })
-            TextButton(text = "A+", onClick = { viewModel.changeFont(1) }, modifier = Modifier.padding(start = 6.dp))
-        },
-    ) { padding ->
-        LoadableContent(state.text, padding, onRetry = viewModel::load) { text ->
-            LazyColumn(state = listState, contentPadding = listPadding(padding, top = 8.dp)) {
-                items(text.paragraphs.size, key = { "p:$it" }) { index ->
-                    Text(
-                        text = text.paragraphs[index],
-                        style = ZeroTheme.typography.body.copy(fontSize = state.fontSize.sp, lineHeight = (state.fontSize * 1.7f).sp),
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                    )
-                }
-                item(key = "nav") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = BlockEdge, vertical = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        TextButton(
-                            text = stringResource(R.string.novel_previous),
-                            onClick = { viewModel.step(-1) },
-                            enabled = state.index > 0,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            text = stringResource(R.string.novel_next),
-                            onClick = { viewModel.step(1) },
-                            enabled = state.index >= 0 && state.index < state.chapters.lastIndex,
-                            variant = ButtonVariant.Primary,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private const val DefaultFontSize = 17
-private const val MinFontSize = 13
-private const val MaxFontSize = 26

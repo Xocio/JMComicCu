@@ -1,9 +1,8 @@
 package com.jmcomiccu.feature.community
 
-import com.jmcomiccu.feature.comic.DelayedLoading
+import com.jmcomiccu.feature.comic.TagCardSkeleton
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,7 +38,7 @@ import com.jmcomiccu.navigation.AppRoute
 import com.zeroui.kit.components.ConfirmDialog
 import com.zeroui.kit.components.Icon
 import com.zeroui.kit.components.IconButton
-import com.zeroui.kit.components.ListSection
+import com.zeroui.kit.components.Card
 import com.zeroui.kit.components.Text
 import com.zeroui.kit.components.ZeroPage
 import com.zeroui.kit.components.ZeroPageFrame
@@ -133,7 +132,7 @@ fun TagFavoritesScreen(onBack: () -> Unit, onNavigate: (AppRoute) -> Unit) {
         when {
             viewModel == null || state == null -> Unit
             state.loading && state.tags.isEmpty() -> item(key = "loading") {
-                DelayedLoading()
+                TagCardSkeleton()
             }
             state.error != null && state.tags.isEmpty() -> item(key = "error") {
                 StateMessage(errorText(state.error), onRetry = viewModel::refresh)
@@ -141,25 +140,28 @@ fun TagFavoritesScreen(onBack: () -> Unit, onNavigate: (AppRoute) -> Unit) {
             state.tags.isEmpty() -> item(key = "empty") {
                 StateMessage(
                     message = stringResource(R.string.tags_empty),
+                    hint = stringResource(R.string.tags_empty_hint),
                     actionText = stringResource(R.string.tags_add),
                     onAction = { adding = true },
                 )
             }
             else -> {
                 item(key = "tags") {
-                    ListSection(title = stringResource(R.string.tags_count, state.tags.size, MaxTags)) {
-                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            TagFlow(
-                                tags = state.tags,
-                                onClick = { onNavigate(AppRoute.Search(it)) },
-                                onLongClick = { removing = it },
-                            )
-                            Text(
-                                text = stringResource(R.string.tags_hint),
-                                style = ZeroTheme.typography.caption,
-                                color = ZeroTheme.colors.contentMuted,
-                            )
-                        }
+                    Card(
+                        modifier = Modifier.animateItem().fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(16.dp),
+                    ) {
+                        TagFlow(
+                            tags = state.tags,
+                            onClick = { onNavigate(AppRoute.Search(it)) },
+                            onLongClick = { removing = it },
+                        )
+                        Text(
+                            text = stringResource(R.string.tags_hint),
+                            style = ZeroTheme.typography.caption,
+                            color = ZeroTheme.colors.contentMuted,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
                     }
                 }
             }

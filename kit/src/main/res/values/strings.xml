@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="clear">Clear</string>
     <string name="back">Back</string>
     <string name="color_spec_2021">2021 spec</string>
     <string name="color_spec_2025">2025 spec</string>

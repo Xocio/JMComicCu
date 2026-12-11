@@ -5,7 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import com.jmcomiccu.feature.comic.DelayedLoading
+import com.jmcomiccu.feature.comic.ListLoading
+import com.jmcomiccu.feature.comic.MediaListSkeleton
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -26,9 +27,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -42,11 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -60,14 +55,10 @@ import com.jmcomiccu.comic.Outcome
 import com.jmcomiccu.comic.Paged
 import com.jmcomiccu.comic.coverRequest
 import com.jmcomiccu.core.readableListPadding
-import com.jmcomiccu.core.vector
 import com.jmcomiccu.feature.comic.StateMessage
 import com.jmcomiccu.feature.comic.errorText
-import com.zeroui.kit.components.Icon
-import com.zeroui.kit.components.IconButton
 import com.zeroui.kit.components.LoadingIndicator
 import com.zeroui.kit.components.Text
-import com.zeroui.kit.components.TextField
 import com.zeroui.kit.theme.ZeroTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -79,8 +70,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Search
 
 /** One-shot load result of a detail page. */
 @Immutable
@@ -189,7 +178,7 @@ fun <T> LoadableContent(state: Loadable<T>, padding: PaddingValues, onRetry: () 
         label = "loadable",
     ) { current ->
         when (current) {
-            Loadable.Loading -> DelayedLoading(Modifier.fillMaxSize().padding(padding))
+            Loadable.Loading -> ListLoading(Modifier.fillMaxSize().padding(padding))
             is Loadable.Failed -> Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
                 StateMessage(errorText(current.message), onRetry = onRetry)
             }
@@ -205,21 +194,26 @@ fun <T> LazyListScope.pagedItems(
     state: ListState<T>,
     key: (T) -> String,
     onRetry: () -> Unit,
+    empty: (@Composable () -> Unit)? = null,
     content: @Composable LazyItemScope.(T) -> Unit,
 ) {
     if (state.items.isEmpty() && state.loading && state.error == null) {
-        item(key = "loading") { DelayedLoading() }
+        item(key = "loading") { Box(Modifier.animateItem()) { MediaListSkeleton() } }
         return
     }
     items(state.items, key = key) { Box(Modifier.animateItem()) { content(it) } }
     item(key = if (state.items.isEmpty()) "footer:empty" else "footer") {
-        ListFooter(
-            loading = state.loading && !state.refreshing,
-            error = state.error,
-            endReached = state.endReached,
-            empty = state.items.isEmpty(),
-            onRetry = onRetry,
-        )
+        if (empty != null && state.items.isEmpty() && state.endReached && state.error == null) {
+            empty()
+        } else {
+            ListFooter(
+                loading = state.loading && !state.refreshing,
+                error = state.error,
+                endReached = state.endReached,
+                empty = state.items.isEmpty(),
+                onRetry = onRetry,
+            )
+        }
     }
 }
 
@@ -230,13 +224,6 @@ fun ListFooter(loading: Boolean, error: String?, endReached: Boolean, empty: Boo
         error != null -> StateMessage(errorText(error), onRetry = onRetry)
         loading -> Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
         endReached && empty -> StateMessage(stringResource(R.string.empty_list))
-        endReached -> Text(
-            text = stringResource(R.string.list_end),
-            style = ZeroTheme.typography.caption,
-            color = ZeroTheme.colors.contentMuted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
-        )
         else -> Spacer(Modifier.height(72.dp))
     }
 }
@@ -254,34 +241,6 @@ fun ListLoadMoreEffect(listState: LazyListState, onLoadMore: () -> Unit, thresho
             .distinctUntilChanged()
             .collect { (_, nearEnd) -> if (nearEnd) callback() }
     }
-}
-
-/** Single-line search field; [onSearch] gets the trimmed text. */
-@Composable
-fun SearchField(state: TextFieldState, label: String, onSearch: (String) -> Unit, modifier: Modifier = Modifier) {
-    val keyboard = LocalSoftwareKeyboardController.current
-    val submit = {
-        keyboard?.hide()
-        onSearch(state.text.toString().trim())
-    }
-    TextField(
-        state = state,
-        label = label,
-        useLabelAsPlaceholder = true,
-        lineLimits = TextFieldLineLimits.SingleLine,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        onKeyboardAction = { submit() },
-        trailingIcon = {
-            IconButton(onClick = submit) {
-                Icon(
-                    imageVector = MiuixIcons.Symbol.Search.vector(),
-                    contentDescription = stringResource(R.string.search),
-                    tint = ZeroTheme.colors.contentMuted,
-                )
-            }
-        },
-        modifier = modifier.fillMaxWidth(),
-    )
 }
 
 /** Remote image cropped to its box; a blank box when [url] is null. */

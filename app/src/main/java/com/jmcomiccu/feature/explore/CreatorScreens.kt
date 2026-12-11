@@ -28,6 +28,7 @@ import com.jmcomiccu.navigation.AppRoute
 import com.zeroui.kit.components.SectionTitle
 import com.zeroui.kit.components.TabRow
 import com.zeroui.kit.components.Text
+import com.zeroui.kit.components.SearchField
 import com.zeroui.kit.components.ZeroPageFrame
 import com.zeroui.kit.theme.ZeroTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,16 +81,19 @@ fun CreatorsScreen(onBack: () -> Unit, onNavigate: (AppRoute) -> Unit) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val search = rememberTextFieldState(query)
     ListLoadMoreEffect(listState, viewModel::loadMore)
-    ZeroPageFrame(title = stringResource(R.string.creators_title), onBack = onBack) { padding ->
+    ZeroPageFrame(
+        title = stringResource(R.string.creators_title),
+        onBack = onBack,
+        topBarBottom = {
+            SearchField(
+                state = search,
+                placeholder = stringResource(R.string.creators_search),
+                onSearch = viewModel::search,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        },
+    ) { padding ->
         LazyColumn(state = listState, contentPadding = listPadding(padding)) {
-            item(key = "search") {
-                SearchField(
-                    state = search,
-                    label = stringResource(R.string.creators_search),
-                    onSearch = viewModel::search,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                )
-            }
             item(key = "tabs") {
                 TabRow(
                     tabs = listOf(stringResource(R.string.creators_tab_authors), stringResource(R.string.creators_tab_works)),

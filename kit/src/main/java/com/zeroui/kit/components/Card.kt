@@ -50,6 +50,7 @@ import com.zeroui.kit.glass.CardGlass
 import com.zeroui.kit.glass.LocalCardGlass
 import com.zeroui.kit.glass.LocalGlassWindow
 import com.zeroui.kit.glass.LocalLiquidIntensity
+import com.zeroui.kit.glass.LocalLiquidWindow
 import com.zeroui.kit.glass.frostedGlass
 import com.zeroui.kit.glass.hyperGlassShape
 import com.zeroui.kit.glass.hyperGlassSurface
@@ -78,6 +79,7 @@ private val MaterialCardRadius = 16.dp
 private const val BlurTintAlpha = 0.55f
 private const val LiquidTintAlpha = 0.35f
 private const val TranslucentAlpha = 0.78f
+private const val LiquidWindowCardAlpha = 0.55f
 
 /** True inside a Material segmented list. */
 private val LocalInSegmentedList = staticCompositionLocalOf { false }
@@ -131,8 +133,13 @@ fun Card(
     }
     val glassWindow = LocalGlassWindow.current
     val defaults = if (glassWindow) GlassCardDefaults.colors() else CardDefaults.defaultColors()
+    val liquidWindow = LocalLiquidWindow.current
     val colors = CardDefaults.defaultColors(
-        color = if (defaultColor) defaults.color else color,
+        color = when {
+            !defaultColor -> color
+            liquidWindow -> defaults.color.copy(alpha = LiquidWindowCardAlpha)
+            else -> defaults.color
+        },
         contentColor = if (contentColor == Color.Unspecified) defaults.contentColor else contentColor,
     )
     val radius = if (glassWindow && cornerRadius == CardDefaults.CornerRadius) {

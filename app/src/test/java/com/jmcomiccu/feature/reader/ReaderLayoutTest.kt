@@ -40,6 +40,14 @@ class ReaderLayoutTest {
     }
 
     @Test
+    fun stripTapZonesSplitTheHeight() {
+        assertEquals(TapAction.Previous, stripTapAction(10f, 100f))
+        assertEquals(TapAction.Toggle, stripTapAction(50f, 100f))
+        assertEquals(TapAction.Next, stripTapAction(90f, 100f))
+        assertEquals(TapAction.Toggle, stripTapAction(10f, 0f))
+    }
+
+    @Test
     fun zoomedDecodeIsCapped() {
         assertEquals(1080, decodeWidth(1080, zoomed = false))
         assertEquals(2160, decodeWidth(1080, zoomed = true))
