@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/images/banner.svg" alt="JMComicCu" width="560"></p>
 
-# JMComicCu
+##
 
 [English](README.en.md) | 简体中文
 
