@@ -1,7 +1,5 @@
 <p align="center"><img src="docs/images/banner.svg" alt="JMComicCu" width="560"></p>
 
-# JMComicCu
-
 [English](README.en.md) | 简体中文
 
 > 本项目面向成年用户；未满 18 周岁请勿下载、编译、安装或使用。
