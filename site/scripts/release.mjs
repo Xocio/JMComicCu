@@ -38,7 +38,7 @@ if (flag === "--upload") {
       "--content-type", "application/vnd.android.package-archive",
       "--cache-control", "public, max-age=31536000, immutable",
     ],
-    { cwd: root, stdio: "inherit", shell: true },
+    { cwd: root, stdio: "inherit" },
   );
   process.exit(result.status ?? 1);
 }
