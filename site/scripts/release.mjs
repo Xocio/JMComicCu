@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 
 const [apk, flag] = process.argv.slice(2);
 if (!apk) throw new Error("Usage: node scripts/release.mjs <apk path> [--upload]");
@@ -34,11 +35,11 @@ if (flag === "--upload") {
   const result = spawnSync(
     "npx",
     [
-      "--yes", "wrangler@4", "r2", "object", "put", `jmcomiccu-apk/${file}`, "--file", apk, "--remote",
+      "--yes", "wrangler@4", "r2", "object", "put", `jmcomiccu-apk/${file}`, "--file", resolve(apk), "--remote",
       "--content-type", "application/vnd.android.package-archive",
       "--cache-control", "public, max-age=31536000, immutable",
     ],
-    { cwd: root, stdio: "inherit", shell: true },
+    { cwd: root, stdio: "inherit" },
   );
   process.exit(result.status ?? 1);
 }
