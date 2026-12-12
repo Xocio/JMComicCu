@@ -93,14 +93,23 @@ internal fun PageGlassHost(bg: PageBackground, base: Color, content: @Composable
             }
         }
         usable -> {
-            val layer = rememberLayerBackdrop {
+            val layer = rememberLayerBackdrop(onDrawUnderlay = {
                 drawRect(base)
                 drawPageBackground(bg, base)
-            }
+            })
             val backdrop = remember(layer) { BlurBackdrop(layer) }
             Box(Modifier.fillMaxSize()) {
                 key(bg, base) {
-                    Box(Modifier.matchParentSize().graphicsLayer().layerBackdrop(layer))
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .graphicsLayer()
+                            .drawBehind {
+                                drawRect(base)
+                                drawPageBackground(bg, base)
+                            }
+                            .layerBackdrop(layer)
+                    )
                 }
                 CompositionLocalProvider(
                     LocalCardGlass provides CardGlass(blur = backdrop, hyper = bg.cards == CardMaterial.Hyper),

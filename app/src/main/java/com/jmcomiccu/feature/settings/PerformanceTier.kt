@@ -53,10 +53,14 @@ fun readDeviceProfile(context: Context): DeviceProfile {
     val manager = context.getSystemService(ActivityManager::class.java)
     val memory = manager?.let { ActivityManager.MemoryInfo().also(it::getMemoryInfo).totalMem } ?: 0L
     return DeviceProfile(
-        soc = Build.SOC_MODEL.takeUnless { it.isBlank() || it == Build.UNKNOWN }.orEmpty(),
+        soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Build.SOC_MODEL.takeUnless { it.isBlank() || it == Build.UNKNOWN }.orEmpty()
+        } else {
+            ""
+        },
         ramGb = marketedRamGb(memory),
         cpuMaxMhz = cpuMaxMhz(),
-        performanceClass = Build.VERSION.MEDIA_PERFORMANCE_CLASS,
+        performanceClass = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.VERSION.MEDIA_PERFORMANCE_CLASS else 0,
         lowRam = manager?.isLowRamDevice == true,
     )
 }

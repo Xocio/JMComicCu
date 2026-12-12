@@ -884,7 +884,7 @@
     <string name="together_copy">Copy</string>
     <string name="together_copied">Invite code copied</string>
     <string name="together_share">Share</string>
-    <string name="together_share_text">Read with me in JMComicCu. Invite code: %1$s\nCopy this text and open JMComicCu to join.</string>
+    <string name="together_share_text">Read with me in JMComicCu. Invite code: %1$s\nDownload: %2$s\nCopy this text and open JMComicCu to join.</string>
     <string name="together_members">Members %1$d/%2$d</string>
     <string name="together_in_room">In a room, %1$d members</string>
     <string name="together_me">%1$s (me)</string>
@@ -923,4 +923,10 @@
     <string name="together_end_busy">Too many attempts, try again later</string>
     <string name="together_end_paused">Read together is closed for now, try again later</string>
     <string name="together_end_unreachable">Cannot reach the server, check your network</string>
+    <string name="album_share_title">Share album</string>
+    <string name="album_share_summary">Send the title and download link to a friend</string>
+    <string name="album_share_text">Check out 《%1$s》 (JM%2$s) in JMComicCu.\nDownload: %3$s</string>
+    <string name="album_share_copy">Copy</string>
+    <string name="album_share_send">Share</string>
+    <string name="album_share_copied">Copied</string>
 </resources>

@@ -40,6 +40,7 @@ internal fun AlbumMoreSheet(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var busy by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
     var archive by remember { mutableStateOf<OfficialArchive?>(null) }
     val signedIn = container.account.account.collectAsStateWithLifecycle().value != null
     val openFailed = stringResource(R.string.archive_open_failed)
@@ -54,6 +55,11 @@ internal fun AlbumMoreSheet(
                         onTogether()
                     }
                 },
+            )
+            ListRow(
+                title = stringResource(R.string.album_share_title),
+                summary = stringResource(R.string.album_share_summary),
+                onClick = { sharing = true },
             )
             ListRow(
                 title = stringResource(R.string.tracking_toggle),
@@ -93,6 +99,7 @@ internal fun AlbumMoreSheet(
             )
         }
         Spacer(Modifier.height(16.dp))
+        if (sharing) AlbumShareSheet(albumId = albumId, title = title, onDismiss = { sharing = false })
         archive?.let { found ->
             ConfirmDialog(
                 title = stringResource(R.string.archive_title),

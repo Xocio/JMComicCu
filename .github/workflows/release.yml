@@ -19,6 +19,10 @@ on:
         description: "保存为草稿，确认后手动公开"
         type: boolean
         default: false
+      update_site:
+        description: "上传 APK 到 R2 并更新 wedeep.top 下载站（预发布和草稿不更新）"
+        type: boolean
+        default: true
       run_checks:
         description: "打包前运行单元测试、lint 与各项检查"
         type: boolean
@@ -41,6 +45,9 @@ jobs:
       NOTES: ${{ inputs.notes }}
       PUBLISH: ${{ github.event_name == 'push' || inputs.release }}
       CHECKS: ${{ github.event_name == 'push' || inputs.run_checks }}
+      SITE: ${{ (github.event_name == 'push' || (inputs.release && inputs.update_site)) && !inputs.prerelease && !inputs.draft }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -140,6 +147,45 @@ jobs:
         with:
           name: JMComicCu-${{ env.VERSION }}
           path: dist/
+
+      - name: Check site secrets
+        if: env.SITE == 'true'
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::缺少仓库密钥：CLOUDFLARE_API_TOKEN、CLOUDFLARE_ACCOUNT_ID（R2 与 Workers 编辑权限）"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        if: env.SITE == 'true'
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Upload APK to R2
+        if: env.SITE == 'true'
+        run: node site/scripts/release.mjs "dist/JMComicCu-$VERSION.apk" --upload
+
+      - name: Deploy download site
+        if: env.SITE == 'true'
+        working-directory: site
+        run: |
+          npm ci
+          npm run docs:build
+          npx --yes wrangler@4 deploy
+
+      - name: Sync release.json
+        if: env.SITE == 'true'
+        run: |
+          path=site/.vitepress/release.json
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/contents/$path?ref=main" --jq .sha 2>/dev/null || true)
+          args=(--method PUT "repos/$GITHUB_REPOSITORY/contents/$path"
+                -f branch=main
+                -f message="docs: 下载页同步至 v$VERSION"
+                -f content="$(base64 -w0 "$path")")
+          [ -n "$sha" ] && args+=(-f sha="$sha")
+          gh api "${args[@]}" --jq '.commit.html_url'
 
       - name: Prepare release notes
         if: env.PUBLISH == 'true'

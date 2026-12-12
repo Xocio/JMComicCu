@@ -48,7 +48,7 @@ Feel free to pick whichever project suits you best. Thank you!
 
 - JDK 21
 - Android SDK 37 (platform 37.2)
-- Runs on Android 13 (API 33) and above
+- Runs on Android 8.0 (API 26) and above
 
 ## Common commands
 

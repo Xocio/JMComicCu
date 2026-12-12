@@ -1,0 +1,15 @@
+{
+  "name": "jmcomiccu-site",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "vitepress": "^1.6.4"
+  },
+  "scripts": {
+    "docs:dev": "vitepress dev .",
+    "docs:build": "vitepress build .",
+    "docs:preview": "vitepress preview .",
+    "release": "node scripts/release.mjs",
+    "docs:deploy": "npm run docs:build && npx wrangler deploy"
+  }
+}

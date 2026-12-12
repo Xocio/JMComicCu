@@ -56,12 +56,11 @@ fun shaderUsable(): Boolean =
 fun rememberBlurBackdrop(): BlurBackdrop? {
     if (!(LocalBlurEnabled.current || isHyperGlass()) || !shaderUsable() || isMaterial()) return null
     val base = MiuixTheme.colorScheme.surface
-    val layer = rememberLayerBackdrop {
+    val layer = rememberLayerBackdrop(onDrawUnderlay = {
         // Content does not paint every pixel. Without a solid base the blur would
         // sample transparency wherever it left a gap.
         drawRect(base)
-        drawContent()
-    }
+    })
     return remember(layer) { BlurBackdrop(layer) }
 }
 
@@ -72,13 +71,12 @@ fun rememberTopBarBackdrop(): BlurBackdrop? {
     if (!(LocalTopBarBlur.current || isHyperGlass() || liquid) || !shaderUsable() || isMaterial()) return null
     val base = MiuixTheme.colorScheme.surface
     val page = LocalPageBackground.current
-    val layer = rememberLayerBackdrop {
+    val layer = rememberLayerBackdrop(onDrawUnderlay = {
         drawRect(base)
         // The page image is drawn by the scaffold, outside this layer, so it has to be
         // repainted here for the bar to blur it.
         page?.let { drawPageBackground(it, base) }
-        drawContent()
-    }
+    })
     val header = if (liquid) {
         val draw: ContentDrawScope.() -> Unit = remember(base, page) {
             {

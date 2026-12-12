@@ -42,6 +42,7 @@ import com.jmcomiccu.data.together.TogetherRepository
 import com.jmcomiccu.data.together.TogetherRoom
 import com.zeroui.kit.components.Badge
 import com.jmcomiccu.feature.account.appContainer
+import com.jmcomiccu.feature.settings.AppSiteUrl
 import com.zeroui.kit.components.ButtonVariant
 import com.zeroui.kit.components.ConfirmDialog
 import com.zeroui.kit.components.DropdownPreference
@@ -167,7 +168,7 @@ private fun InviteCard(code: String) {
     val context = LocalContext.current
     val invites = appContainer().invites
     val copied = stringResource(R.string.together_copied)
-    val message = stringResource(R.string.together_share_text, code)
+    val message = stringResource(R.string.together_share_text, code, AppSiteUrl)
     val accent = ZeroTheme.colors.accent
     Column(
         modifier = Modifier

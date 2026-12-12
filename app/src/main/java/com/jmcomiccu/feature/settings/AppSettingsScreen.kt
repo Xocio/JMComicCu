@@ -96,6 +96,12 @@ import kotlin.math.roundToInt
 /** Repository used for update checks and the source link. */
 const val AppRepository = "Xocio/JMComicCu"
 
+/** Download site. */
+const val AppSiteUrl = "wedeep.top"
+
+/** Repository page. */
+const val AppRepositoryUrl = "https://github.com/$AppRepository"
+
 private val GlassIntensityRange = 0.25f..2f
 
 private val RowCardModifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -500,7 +506,7 @@ fun AboutPage(
                         title = stringResource(R.string.github_repo),
                         startAction = { PreferenceIcon(SettingIcons.github) },
                         summary = stringResource(R.string.github_repo_sub),
-                        onClick = { openDownload(context, "https://github.com/$AppRepository") },
+                        onClick = { openDownload(context, AppRepositoryUrl) },
                     )
                     ArrowPreference(
                         title = stringResource(R.string.open_source_licenses),

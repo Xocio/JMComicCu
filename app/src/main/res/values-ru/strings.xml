@@ -881,7 +881,7 @@
     <string name="together_copy">Копировать</string>
     <string name="together_copied">Код скопирован</string>
     <string name="together_share">Поделиться</string>
-    <string name="together_share_text">Читай со мной в JMComicCu. Код: %1$s\nСкопируйте этот текст и откройте JMComicCu, чтобы войти.</string>
+    <string name="together_share_text">Читай со мной в JMComicCu. Код: %1$s\nСкачать: %2$s\nСкопируйте этот текст и откройте JMComicCu, чтобы войти.</string>
     <string name="together_members">Участники %1$d/%2$d</string>
     <string name="together_in_room">В комнате, участников: %1$d</string>
     <string name="together_me">%1$s (я)</string>
@@ -920,4 +920,10 @@
     <string name="together_end_busy">Слишком много попыток, повторите позже</string>
     <string name="together_end_paused">«Читать вместе» временно недоступно, повторите позже</string>
     <string name="together_end_unreachable">Сервер недоступен, проверьте сеть</string>
+    <string name="album_share_title">Поделиться альбомом</string>
+    <string name="album_share_summary">Отправить название и ссылку на загрузку</string>
+    <string name="album_share_text">Смотри 《%1$s》 (JM%2$s) в JMComicCu.\nСкачать: %3$s</string>
+    <string name="album_share_copy">Копировать</string>
+    <string name="album_share_send">Поделиться</string>
+    <string name="album_share_copied">Скопировано</string>
 </resources>

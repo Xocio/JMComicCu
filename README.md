@@ -48,7 +48,7 @@ JMComicCu 与 JMComic / 禁漫天堂及其关联方没有隶属、合作、授�
 
 - JDK 21
 - Android SDK 37（platform 37.2）
-- 运行要求 Android 13（API 33）及以上
+- 运行要求 Android 8.0（API 26）及以上
 
 ## 常用命令
 

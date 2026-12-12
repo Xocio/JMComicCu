@@ -881,7 +881,7 @@
     <string name="together_copy">复制</string>
     <string name="together_copied">邀请码已复制</string>
     <string name="together_share">分享</string>
-    <string name="together_share_text">来 JMComicCu 一起看，邀请码：%1$s\n复制这段文字，打开 JMComicCu 就能加入。</string>
+    <string name="together_share_text">来 JMComicCu 一起看，邀请码：%1$s\n下载地址：%2$s\n复制这段文字，打开 JMComicCu 就能加入。</string>
     <string name="together_members">成员 %1$d/%2$d</string>
     <string name="together_in_room">房间进行中，%1$d 人</string>
     <string name="together_me">%1$s（我）</string>
@@ -920,4 +920,10 @@
     <string name="together_end_busy">操作太频繁，请稍后再试</string>
     <string name="together_end_paused">一起看暂时关闭，请稍后再试</string>
     <string name="together_end_unreachable">连不上服务器，请检查网络</string>
+    <string name="album_share_title">分享本子</string>
+    <string name="album_share_summary">把本子名字和下载地址发给朋友</string>
+    <string name="album_share_text">来 JMComicCu 看《%1$s》（JM%2$s）\n下载地址：%3$s</string>
+    <string name="album_share_copy">复制</string>
+    <string name="album_share_send">分享</string>
+    <string name="album_share_copied">已复制</string>
 </resources>

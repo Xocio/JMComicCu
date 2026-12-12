@@ -15,3 +15,8 @@ local.properties
 replay_pid*.log
 hs_err_pid*.log
 *.hprof
+
+# site
+site/node_modules/
+site/.vitepress/cache/
+site/.vitepress/dist/
