@@ -2,6 +2,8 @@ package com.zeroui.kit.components
 
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -256,23 +258,26 @@ fun TopAppBar(
         scrolledContainerColor = container,
     )
     val material = scrollBehavior?.material
-    if (compact) {
-        MaterialTopAppBar(
-            title = { MaterialText(text = title.ifEmpty { largeTitle }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier = modifier,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            colors = colors,
-            scrollBehavior = material,
-        )
-    } else {
-        LargeTopAppBar(
-            title = { MaterialText(text = largeTitle.ifEmpty { title }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier = modifier,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            colors = colors,
-            scrollBehavior = material,
-        )
+    Column(Modifier.background(container)) {
+        if (compact) {
+            MaterialTopAppBar(
+                title = { MaterialText(text = title.ifEmpty { largeTitle }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                modifier = modifier,
+                navigationIcon = navigationIcon,
+                actions = actions,
+                colors = colors,
+                scrollBehavior = material,
+            )
+        } else {
+            LargeTopAppBar(
+                title = { MaterialText(text = largeTitle.ifEmpty { title }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                modifier = modifier,
+                navigationIcon = navigationIcon,
+                actions = actions,
+                colors = colors,
+                scrollBehavior = material,
+            )
+        }
+        bottomContent()
     }
 }
